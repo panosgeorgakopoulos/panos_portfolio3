@@ -24,6 +24,8 @@ lib/net.ts           hero network graph and layout
 lib/ask.ts           approved-facts matcher with abstention
 lib/medbot.ts        toy re-creation of MedBot routing and planner
 lib/admission.ts     logistic admission probability
+lib/analytics/       consent banner, GA4 + Clarity, event tracking (see ANALYTICS.md)
+privacy/, 404.html   privacy policy and the GitHub Pages 404 page
 components/          Hero, Neural3D, NeuralCanvas, LatentField, PassRail, ProjectSection, MoreWork, RecordSection, Contact, demos/
 public/captures/     screenshots of the running apps (synthetic sample data)
 ```
@@ -34,4 +36,7 @@ public/captures/     screenshots of the running apps (synthetic sample data)
 npm install
 npm run dev
 npm run deploy   # builds and publishes dist/ to gh-pages
+npm run utm -- --source <company> --campaign <role>   # tagged link for an application
 ```
+
+Analytics, consent and the privacy policy are documented in [ANALYTICS.md](ANALYTICS.md).

@@ -21,7 +21,7 @@ const MedbotDemo: React.FC = () => {
   const Verdict = out ? (out.v.ok ? Check : out.p.intent && out.v.message.startsWith('Refused') ? Ban : HelpCircle) : null;
 
   return (
-    <div className="demo">
+    <div className="demo" data-clarity-mask="true">
       <form className="ask-form" onSubmit={e => { e.preventDefault(); if (q.trim()) run(q); }}>
         <label htmlFor="medbot-input" className="sr-only">Give the hospital assistant a command</label>
         <input id="medbot-input" value={q} onChange={e => setQ(e.target.value)} placeholder="give 2 paracetamol to ward 3" autoComplete="off" maxLength={120} />
