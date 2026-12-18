@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Copy, Github, Linkedin, Mail } from 'lucide-react';
 import { PROFILE } from '../constants';
 import { useReveal } from '../lib/hooks';
+import { openCookieSettings, track } from '../lib/analytics';
 
 const XMark = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.3L5.3 21H2.2l7.2-8.3L2 3h6.4l4.4 5.8L17.8 3Zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5Z" fill="currentColor" /></svg>
@@ -14,6 +15,7 @@ const Contact: React.FC = () => {
     try {
       await navigator.clipboard.writeText(PROFILE.email);
       setCopied(true);
+      track('contact_intent', { method: 'email', contact_action: 'copy', section_id: 'contact' });
       setTimeout(() => setCopied(false), 2200);
     } catch { /* clipboard blocked: the mailto link still works */ }
   };
@@ -38,7 +40,13 @@ const Contact: React.FC = () => {
           <li><a href={`https://${PROFILE.socials.github}`} target="_blank" rel="noreferrer"><Github size={18} aria-hidden /> GitHub</a></li>
           <li><a href={`https://${PROFILE.socials.twitter}`} target="_blank" rel="noreferrer"><XMark /> X</a></li>
         </ul>
-        <p className="contact-foot">© {new Date().getFullYear()} {PROFILE.name} · Athens · Built with React and canvas</p>
+        <div className="contact-foot">
+          <p>© {new Date().getFullYear()} {PROFILE.name} · Athens · Built with React and canvas</p>
+          <p className="foot-links">
+            <a href="/privacy/">Privacy</a>
+            <button type="button" className="foot-link" onClick={openCookieSettings}>Cookie settings</button>
+          </p>
+        </div>
       </div>
     </footer>
   );

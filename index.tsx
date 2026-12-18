@@ -4,6 +4,7 @@ import App from './App';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
+import { startAnalytics } from './lib/analytics';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -21,3 +22,6 @@ root.render(
     <App />
   </React.StrictMode>
 );
+
+// Consent banner, analytics and Web Vitals load after the first render. No analytics cookie is set before consent.
+startAnalytics('home');
