@@ -29,7 +29,7 @@ export function startConsent(h: ConsentHandlers): Promise<void> {
     revision: CONSENT_REVISION,
     cookie: { name: 'cc_cookie', expiresAfterDays: 182, sameSite: 'Lax' },
     guiOptions: {
-      consentModal: { layout: 'box inline', position: 'bottom left', equalWeightButtons: true, flipButtons: false },
+      consentModal: { layout: 'bar inline', position: 'bottom', equalWeightButtons: true, flipButtons: false },
       preferencesModal: { layout: 'box', equalWeightButtons: true, flipButtons: false },
     },
     disablePageInteraction: false,
@@ -61,8 +61,7 @@ export function startConsent(h: ConsentHandlers): Promise<void> {
         en: {
           consentModal: {
             label: 'Cookie choice',
-            title: 'Help me improve this site',
-            description: `Anonymous stats show me which projects people look at. No ads, nothing personal. Read the ${policy}.`,
+            description: `This site uses cookies for anonymous stats. No ads, nothing personal. <a href="${PRIVACY_PATH}">Privacy</a>`,
             acceptAllBtn: 'Accept',
             acceptNecessaryBtn: 'Reject',
             showPreferencesBtn: 'Settings',

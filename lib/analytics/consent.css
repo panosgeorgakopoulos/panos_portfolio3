@@ -1,5 +1,5 @@
 /* CookieConsent, re-skinned with the site's own tokens (styles.css :root) and its two 3D keys:
-   Accept is the lime .btn-signal, Reject the dark .btn-line. Same size, same type, side by side. */
+   Accept is the lime .btn-signal, Reject the dark .btn-line. Same size, same type, side by side (GDPR: equally easy). */
 
 #cc-main {
   --cc-font-family: var(--sans);
@@ -109,36 +109,43 @@
 }
 #cc-main .cm__btn[data-role='show']:hover { color: var(--text); text-decoration-color: var(--signal); }
 
-/* ---------- banner ---------- */
+/* ---------- banner: a slim, quiet strip along the bottom edge ---------- */
 
-#cc-main .cm--box { max-width: 24rem; }
-#cc-main .cm__body { padding: 0; }
-#cc-main .cm__texts { padding: 22px 22px 0; }
-#cc-main .cm__title {
-  padding: 0;
-  font-size: 17px;
-  font-weight: 700;
-  font-stretch: 108%;
-  letter-spacing: -0.01em;
+#cc-main .cm.cm--bar.cm--inline {
+  max-width: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: rgba(10, 12, 15, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, 0.9);
 }
-/* The live "signal" dot the hero and nav use. */
-#cc-main .cm__title::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 10px;
-  vertical-align: 0.1em;
-  border-radius: 50%;
-  background: var(--signal);
-  box-shadow: 0 0 0 4px var(--signal-dim);
+#cc-main .cm.cm--bar.cm--inline .cm__body {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 8px var(--gutter);
+  flex-direction: row;
+  align-items: center;
+  gap: 8px 20px;
+  flex-wrap: wrap;
 }
-#cc-main .cm__desc { padding: 6px 0 0; font-size: 14.5px; line-height: 1.55; max-height: none; }
-#cc-main .cm__btns { padding: 18px 22px 16px; border-top: 0; gap: 10px; }
-#cc-main .cm__btn-group { gap: 10px; }
-#cc-main .cm__btn-group:last-child { justify-content: center; }
-#cc-main .cm__btn-group .cm__btn { margin: 0; flex: 1 1 0; }
-#cc-main .cm__btn-group .cm__btn[data-role='show'] { flex: 0 0 auto; }
+#cc-main .cm.cm--bar.cm--inline .cm__texts { padding: 0; flex: 1 1 18rem; }
+#cc-main .cm.cm--bar.cm--inline .cm__title { display: none; }
+#cc-main .cm.cm--bar.cm--inline .cm__desc { padding: 0; margin: 0; max-height: none; font-size: 13.5px; line-height: 1.45; color: #a9b0ba; }
+#cc-main .cm.cm--bar.cm--inline .cm__btns { padding: 0; margin: 0; border: 0; display: flex; flex-direction: row; align-items: center; gap: 8px 14px; flex-wrap: nowrap; flex: 0 0 auto; width: auto; max-width: none; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn-group { display: flex; gap: 8px; flex-direction: row; width: auto; margin: 0; padding: 0; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn { margin: 0; min-height: 34px; padding: 0 16px; font-size: 13.5px; flex: 0 0 auto; width: auto; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn[data-role='all'] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 3px 0 #6f8a12; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn[data-role='necessary'] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(232, 236, 240, 0.14), 0 3px 0 #030405; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn[data-role='show'] { min-height: 34px; font-size: 12.5px; }
+
+@media (max-width: 40rem) {
+  #cc-main .cm.cm--bar.cm--inline .cm__body { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  #cc-main .cm.cm--bar.cm--inline .cm__btns { width: 100%; }
+  #cc-main .cm.cm--bar.cm--inline .cm__btn-group:first-child { flex: 1 1 auto; }
+  #cc-main .cm.cm--bar.cm--inline .cm__btn-group:first-child .cm__btn { flex: 1 1 0; }
+}
 
 /* ---------- preferences ---------- */
 
