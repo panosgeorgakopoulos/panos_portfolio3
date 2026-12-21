@@ -49,7 +49,14 @@ const LatentField: React.FC = () => {
       pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(p.x, ys[i], 1.1, 0, Math.PI * 2); ctx.fill(); });
     };
 
-    if (still) { draw(0); return () => window.removeEventListener('resize', resize); }
+    if (still) {
+      // No animation loop: resizing clears the canvas, so redraw the still frame.
+      const redraw = () => { resize(); draw(0); };
+      window.removeEventListener('resize', resize);
+      window.addEventListener('resize', redraw);
+      draw(0);
+      return () => window.removeEventListener('resize', redraw);
+    }
 
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);

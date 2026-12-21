@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowDown, Mail } from 'lucide-react';
 import { PROFILE } from '../constants';
 import NeuralCanvas from './NeuralCanvas';
+import { useMedia } from '../lib/hooks';
 
 const Neural3D = lazy(() => import('./Neural3D'));
 
@@ -15,19 +16,21 @@ const can3D = () => {
     return !!gl;
   } catch { return false; }
 };
-import { useMedia } from '../lib/hooks';
 
-const Hero: React.FC = () => {
-  const narrow = useMedia('(max-width: 900px)');
-  const [threeD] = useState(can3D);
+// Time on the page this visit, counted only while the tab is visible. Its own component so the
+// once-a-second update doesn't re-render the hero and its network.
+const HeroClock: React.FC = () => {
   const [seconds, setSeconds] = useState(0);
-
-  // Time on the page this visit; only counts while the tab is visible.
   useEffect(() => {
     const t = window.setInterval(() => { if (!document.hidden) setSeconds(s => s + 1); }, 1000);
     return () => window.clearInterval(t);
   }, []);
-  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return <span className="hero-clock">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>;
+};
+
+const Hero: React.FC = () => {
+  const narrow = useMedia('(max-width: 900px)');
+  const [threeD] = useState(can3D);
 
   return (
     <header className="hero" id="top">
@@ -54,7 +57,7 @@ const Hero: React.FC = () => {
           <a className="btn btn-line" href="#work">See the work <ArrowDown size={18} aria-hidden /></a>
         </div>
         <p className="hero-status load-in" style={{ ['--d' as string]: '2.6s' }} aria-hidden>
-          <span className="pulse-dot" /> live · you’ve been here <span className="hero-clock">{clock}</span> · {threeD ? (narrow ? 'drag to orbit, tap a node' : 'drag to orbit, hover a node') : `${narrow ? 'tap' : 'hover'} a node to trace it`}
+          <span className="pulse-dot" /> live · you’ve been here <HeroClock /> · {threeD ? (narrow ? 'drag to orbit, tap a node' : 'drag to orbit, hover a node') : `${narrow ? 'tap' : 'hover'} a node to trace it`}
         </p>
       </div>
     </header>

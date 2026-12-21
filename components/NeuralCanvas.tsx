@@ -20,9 +20,7 @@ function curve(ax: number, ay: number, bx: number, by: number, vertical: boolean
   ];
 }
 
-interface Props { vertical: boolean; onRouted?: (n: number) => void }
-
-const NeuralCanvas: React.FC<Props> = ({ vertical, onRouted }) => {
+const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const [hoverLabel, setHoverLabel] = useState<string | null>(null);
 
@@ -51,7 +49,8 @@ const NeuralCanvas: React.FC<Props> = ({ vertical, onRouted }) => {
       layout(nodes, layerCount, w, h, box, vertical);
     };
     resize();
-    const ro = new ResizeObserver(resize);
+    // Resizing the canvas clears it; with no animation loop, the still frame has to be redrawn.
+    const ro = new ResizeObserver(() => { resize(); if (still) draw(99); });
     ro.observe(canvas);
 
     // Hover: light the whole path through a node, upstream and downstream.
@@ -86,7 +85,6 @@ const NeuralCanvas: React.FC<Props> = ({ vertical, onRouted }) => {
     canvas.addEventListener('click', onClick);
 
     const signals: Signal[] = [];
-    let routed = 0;
     const pick = (list: number[]) => {
       const total = list.reduce((s, e) => s + edges[e].w, 0);
       let r = Math.random() * total;
@@ -211,7 +209,14 @@ const NeuralCanvas: React.FC<Props> = ({ vertical, onRouted }) => {
       });
     }
 
-    if (still) { draw(99); return () => { ro.disconnect(); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerleave', onLeave); canvas.removeEventListener('click', onClick); }; }
+    const detach = () => {
+      ro.disconnect();
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerdown', onMove);
+      canvas.removeEventListener('pointerleave', onLeave);
+      canvas.removeEventListener('click', onClick);
+    };
+    if (still) { draw(99); return detach; }
 
     let raf = 0, last = performance.now(), start = last, acc = 0, visible = true;
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { last = performance.now(); raf = requestAnimationFrame(frame); } }, { threshold: 0 });
@@ -235,7 +240,6 @@ const NeuralCanvas: React.FC<Props> = ({ vertical, onRouted }) => {
           const next = out.get(to);
           signals.splice(i, 1);
           if (next?.length) signals.push({ edge: pick(next), s: 0, speed: 0.55 + Math.random() * 0.5 });
-          else { routed++; onRouted?.(routed); }
         }
       }
       nodes.forEach(n => { n.fire = Math.max(0, n.fire - dt * 1.6); });
@@ -246,13 +250,10 @@ const NeuralCanvas: React.FC<Props> = ({ vertical, onRouted }) => {
 
     return () => {
       cancelAnimationFrame(raf);
-      io.disconnect(); ro.disconnect();
-      canvas.removeEventListener('pointermove', onMove);
-      canvas.removeEventListener('pointerdown', onMove);
-      canvas.removeEventListener('pointerleave', onLeave);
-      canvas.removeEventListener('click', onClick);
+      io.disconnect();
+      detach();
     };
-  }, [vertical, onRouted]);
+  }, [vertical]);
 
   return (
     <>

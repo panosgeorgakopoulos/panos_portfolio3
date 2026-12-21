@@ -48,7 +48,7 @@ const state = {
   firstTouch: {} as Record<string, string>,
 };
 const beforeConfig: [string, Record<string, unknown>][] = [];
-let started = false;
+let booting: Promise<void> | null = null;
 
 // ---------- owner switches ----------
 
@@ -190,9 +190,8 @@ function onChange(s: ConsentState, prev: ConsentState) {
   track('consent_update', { consent_analytics: g(s.analytics), consent_marketing: g(s.marketing), consent_trigger: 'change' });
 
   if (prev.analytics && !s.analytics && state.clarityLoaded) {
-    // Clarity cannot be unloaded: tell it to forget this browser, clear its cookies, and start a clean page.
+    // Clarity cannot be unloaded: tell it to forget this browser (its cookies are already erased above), then start a clean page.
     clarity('consent', false);
-    eraseCookies(clearPatterns('analytics'));
     setTimeout(() => location.reload(), 300);
   }
 }
@@ -218,9 +217,12 @@ function sink<K extends EventName>(name: K, params: EventMap[K]) {
 
 // ---------- boot ----------
 
-export async function init(page: PageType): Promise<void> {
-  if (started) return;
-  started = true;
+/** Starts everything once; later calls (e.g. an early "Cookie settings" click) wait for the same boot. */
+export function init(page: PageType): Promise<void> {
+  return (booting ??= boot(page));
+}
+
+async function boot(page: PageType): Promise<void> {
   state.page = page;
 
   readSwitches();

@@ -15,7 +15,7 @@ const socialOf = (host: string): ContactMethod | undefined => SOCIAL[bareHost(ho
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
 /** The page region an element belongs to, named the same way in every event. */
-export function sectionOf(el: Element): { id: string; type: SectionType } {
+function sectionOf(el: Element): { id: string; type: SectionType } {
   if (el.closest('nav')) return { id: 'nav', type: 'nav' };
   const s = el.closest('section[id], header[id], footer[id], [data-section]');
   if (!s) return { id: 'page', type: 'page' };
