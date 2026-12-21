@@ -35,6 +35,7 @@ public/captures/     screenshots of the running apps (synthetic sample data)
 ```
 npm install
 npm run dev
+npm run typecheck
 npm run deploy   # builds and publishes dist/ to gh-pages
 npm run utm -- --source <company> --campaign <role>   # tagged link for an application
 ```

@@ -26,3 +26,6 @@ dist-ssr
 # local design context (not published: contains private project notes)
 .impeccable/
 PRODUCT.md
+
+# the CV source document stays local; the site is the published CV
+Georgakopoulos_CV.docx
