@@ -20,8 +20,6 @@ export interface EventMap {
   ask_question: { answer_kind: 'answer' | 'abstain' | 'clarify'; fact_id?: string; input_source: 'typed' | 'suggestion' };
   /** Someone moved toward getting in touch. Key event. */
   contact_intent: { method: ContactMethod; contact_action: 'open' | 'copy' | 'copy_selection'; section_id: string };
-  /** A link to a document (pdf, docx…). A CV is file_category 'cv'. GA4 recommended event. Key event. */
-  file_download: { file_name: string; file_extension: string; file_category: 'cv' | 'other'; link_url: string; section_id: string };
   /** Any link that leaves the site. */
   outbound_click: { link_url: string; link_domain: string; link_type: 'social' | 'project' | 'other'; section_id: string };
   /** An in-site link: navbar anchors, privacy policy, back to home. */

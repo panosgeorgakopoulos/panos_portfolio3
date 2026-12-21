@@ -1,27 +1,27 @@
-/* CookieConsent, re-skinned with the site's own tokens (styles.css :root) so it reads as part of the page. */
+/* CookieConsent, re-skinned with the site's own tokens (styles.css :root) and its two 3D keys:
+   Accept is the lime .btn-signal, Reject the dark .btn-line. Same size, same type, side by side. */
 
 #cc-main {
   --cc-font-family: var(--sans);
   --cc-bg: var(--bg-2);
   --cc-primary-color: var(--text);
   --cc-secondary-color: #a9b0ba;
-  --cc-link-color: var(--signal);
+  --cc-link-color: var(--text);
 
-  /* Accept and Reject share one look: the site's dark 3D key. Neither is the "easy" button. */
-  --cc-btn-primary-bg: #1d2129;
-  --cc-btn-primary-color: var(--text);
-  --cc-btn-primary-border-color: var(--line-2);
-  --cc-btn-primary-hover-bg: #262b34;
-  --cc-btn-primary-hover-color: var(--text);
-  --cc-btn-primary-hover-border-color: var(--signal);
+  --cc-btn-primary-bg: var(--signal);
+  --cc-btn-primary-color: var(--signal-ink);
+  --cc-btn-primary-border-color: transparent;
+  --cc-btn-primary-hover-bg: var(--signal);
+  --cc-btn-primary-hover-color: var(--signal-ink);
+  --cc-btn-primary-hover-border-color: transparent;
   --cc-btn-secondary-bg: transparent;
-  --cc-btn-secondary-color: var(--text);
-  --cc-btn-secondary-border-color: var(--line-2);
-  --cc-btn-secondary-hover-bg: var(--bg-3);
+  --cc-btn-secondary-color: #a9b0ba;
+  --cc-btn-secondary-border-color: transparent;
+  --cc-btn-secondary-hover-bg: transparent;
   --cc-btn-secondary-hover-color: var(--text);
-  --cc-btn-secondary-hover-border-color: var(--signal);
+  --cc-btn-secondary-hover-border-color: transparent;
   --cc-btn-border-radius: 10px;
-  --cc-modal-border-radius: 14px;
+  --cc-modal-border-radius: 16px;
   --cc-pm-toggle-border-radius: 999px;
 
   --cc-separator-border-color: var(--line);
@@ -39,83 +39,126 @@
   --cc-cookie-category-block-border: var(--line);
   --cc-cookie-category-block-hover-bg: #191d23;
   --cc-cookie-category-block-hover-border: var(--line-2);
-  --cc-cookie-category-expanded-block-bg: var(--bg-2);
-  --cc-cookie-category-expanded-block-hover-bg: var(--bg-2);
+  --cc-cookie-category-expanded-block-bg: var(--bg-3);
+  --cc-cookie-category-expanded-block-hover-bg: #191d23;
   --cc-section-category-border: var(--line);
 
-  --cc-overlay-bg: rgba(4, 5, 7, 0.78);
-  --cc-footer-bg: var(--bg);
+  --cc-overlay-bg: rgba(4, 5, 7, 0.72);
+  --cc-footer-bg: var(--bg-2);
   --cc-footer-color: #a9b0ba;
   --cc-footer-border-color: var(--line);
   --cc-webkit-scrollbar-bg: var(--bg-3);
   --cc-webkit-scrollbar-hover-bg: var(--signal);
-  --cc-modal-margin: clamp(12px, 2vw, 22px);
+  --cc-modal-margin: clamp(12px, 2vw, 20px);
 }
+
+/* ---------- shared surface ---------- */
 
 #cc-main .cm,
 #cc-main .pm {
   border: 1px solid var(--line-2);
-  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(180deg, #11141a, var(--bg-2) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 70px -24px rgba(0, 0, 0, 0.95);
 }
-
-/* The live "signal" dot the hero and nav use, leading the banner title. */
-#cc-main .cm__title,
-#cc-main .pm__title {
-  font-weight: 700;
-  font-stretch: 108%;
-  letter-spacing: -0.01em;
-}
-#cc-main .cm__title::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 10px;
-  vertical-align: 0.12em;
-  border-radius: 50%;
-  background: var(--signal);
-  box-shadow: 0 0 0 4px var(--signal-dim);
-}
-#cc-main .cm__desc,
-#cc-main .pm__section-desc { line-height: 1.6; }
-
-#cc-main .cm__btn,
-#cc-main .pm__btn {
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 0 #030405;
-  transition: transform 0.18s var(--ease), background-color 0.2s, border-color 0.2s, box-shadow 0.18s var(--ease);
-}
-#cc-main .cm__btn:active,
-#cc-main .pm__btn:active { transform: translateY(4px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 #030405; transition-duration: 0.06s; }
-#cc-main .cm__btn--secondary,
-#cc-main .pm__btn--secondary { box-shadow: none; }
-
-#cc-main .cm__footer,
-#cc-main .cm__links { font-family: var(--mono); font-size: 12.5px; }
-#cc-main a { text-underline-offset: 0.22em; }
+#cc-main a { color: var(--text); font-weight: inherit; text-decoration-color: var(--line-2); text-underline-offset: 0.22em; }
+#cc-main a:hover { text-decoration-color: var(--signal); }
 /* CookieConsent focuses the dialog title for screen readers; that is not a control, so no ring. */
 #cc-main .cm__title:focus, #cc-main .pm__title:focus { outline: none; }
-
-#cc-main .pm__badge {
-  font-family: var(--mono);
-  font-size: 11px;
-  background: var(--signal-dim);
-  color: var(--signal);
-}
-#cc-main .pm__table-th { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-#cc-main .pm__table-td { font-size: 13.5px; }
-
 #cc-main :is(a, button):focus-visible,
 #cc-main .section__toggle:focus-visible + .toggle__icon {
   outline: 2px solid var(--signal);
   outline-offset: 3px;
 }
 
+/* ---------- the two keys ---------- */
+
+#cc-main :is(.cm__btn, .pm__btn) {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  font: 600 15px/1 var(--sans);
+  letter-spacing: 0.01em;
+  transform: translateY(0);
+  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease), filter 0.25s;
+}
+#cc-main :is(.cm__btn, .pm__btn)[data-role='all'] {
+  color: var(--signal-ink);
+  background: linear-gradient(180deg, #e2ff7a, var(--signal) 55%, #b3df22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 0 rgba(0, 0, 0, 0.12), 0 4px 0 #6f8a12, 0 10px 20px -8px rgba(198, 244, 50, 0.45);
+}
+#cc-main :is(.cm__btn, .pm__btn):is([data-role='necessary'], [data-role='save']) {
+  color: var(--text);
+  background: linear-gradient(180deg, #242932, #171b21 60%, #12151a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(232, 236, 240, 0.14), 0 4px 0 #030405, 0 10px 20px -10px rgba(0, 0, 0, 0.9);
+}
+#cc-main :is(.cm__btn, .pm__btn):not([data-role='show']):hover { transform: translateY(-1px); filter: brightness(1.06); }
+#cc-main :is(.cm__btn, .pm__btn):not([data-role='show']):active { transform: translateY(4px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.3); transition-duration: 0.06s; }
+
+/* "Settings" is a quiet text link: it opens a panel, it is not a third answer. */
+#cc-main .cm__btn[data-role='show'] {
+  min-height: 32px;
+  width: auto;
+  padding: 0 2px;
+  background: none;
+  box-shadow: none;
+  font: 500 13px/1 var(--mono);
+  color: #a9b0ba;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 0.3em;
+}
+#cc-main .cm__btn[data-role='show']:hover { color: var(--text); text-decoration-color: var(--signal); }
+
+/* ---------- banner ---------- */
+
+#cc-main .cm--box { max-width: 24rem; }
+#cc-main .cm__body { padding: 0; }
+#cc-main .cm__texts { padding: 22px 22px 0; }
+#cc-main .cm__title {
+  padding: 0;
+  font-size: 17px;
+  font-weight: 700;
+  font-stretch: 108%;
+  letter-spacing: -0.01em;
+}
+/* The live "signal" dot the hero and nav use. */
+#cc-main .cm__title::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
+  vertical-align: 0.1em;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 4px var(--signal-dim);
+}
+#cc-main .cm__desc { padding: 6px 0 0; font-size: 14.5px; line-height: 1.55; max-height: none; }
+#cc-main .cm__btns { padding: 18px 22px 16px; border-top: 0; gap: 10px; }
+#cc-main .cm__btn-group { gap: 10px; }
+#cc-main .cm__btn-group:last-child { justify-content: center; }
+#cc-main .cm__btn-group .cm__btn { margin: 0; flex: 1 1 0; }
+#cc-main .cm__btn-group .cm__btn[data-role='show'] { flex: 0 0 auto; }
+
+/* ---------- preferences ---------- */
+
+/* Size to the content: three rows don't need the library's fixed 600px. */
+#cc-main .pm--box { max-width: 30rem; height: auto; }
+#cc-main .pm__body { flex: 0 1 auto; }
+#cc-main .pm__header,
+#cc-main .pm__footer { padding: 16px 22px; }
+#cc-main .pm__body { padding: 14px 22px 18px; }
+#cc-main .pm__title { font-size: 18px; font-weight: 700; font-stretch: 108%; letter-spacing: -0.01em; }
+#cc-main .pm__section { margin-bottom: 10px; }
+#cc-main .pm__section-desc { font-size: 14px; line-height: 1.55; }
+#cc-main .pm__section-title { font-size: 15px; font-weight: 600; }
+#cc-main .pm__footer { gap: 10px; }
+#cc-main .pm__btn-group { gap: 10px; }
+#cc-main .pm__btn { margin: 0 !important; flex: 1 1 0; }
+
 @media (prefers-reduced-motion: reduce) {
   #cc-main { --cc-modal-transition-duration: 0s; }
-  #cc-main .cm__btn,
-  #cc-main .pm__btn { transition: none; }
+  #cc-main :is(.cm__btn, .pm__btn) { transition: none; }
 }
 
 @media print { #cc-main { display: none !important; } }

@@ -8,8 +8,6 @@ const SOCIAL: Record<string, ContactMethod> = {
   'x.com': 'x',
   'twitter.com': 'x',
 };
-const DOC_EXT = /\.(pdf|docx?|odt|rtf|pptx?|key|zip)$/i;
-const CV_NAME = /(^|[^a-z])(cv|resume|résumé|curriculum)([^a-z]|$)/i;
 
 const bareHost = (h: string) => h.replace(/^www\./, '');
 const socialOf = (host: string): ContactMethod | undefined => SOCIAL[bareHost(host)];
@@ -45,21 +43,8 @@ function onClick(e: MouseEvent) {
   try { url = new URL(a.href, location.href); } catch { return; }
   if (!/^https?:$/.test(url.protocol)) return;
 
-  const path = url.pathname;
-  const ext = DOC_EXT.exec(path)?.[1]?.toLowerCase();
-  const fileName = decodeURIComponent(path.split('/').pop() || '');
-  if (ext) {
-    track('file_download', {
-      file_name: fileName,
-      file_extension: ext,
-      file_category: CV_NAME.test(fileName) || a.hasAttribute('data-cv') ? 'cv' : 'other',
-      link_url: url.origin + url.pathname,
-      section_id: section,
-    });
-  }
-
   if (url.host === location.host) {
-    if (!ext) track('nav_click', { link_target: url.hash || url.pathname, section_id: section });
+    track('nav_click', { link_target: url.hash || url.pathname, section_id: section });
     return;
   }
 

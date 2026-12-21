@@ -51,7 +51,6 @@ Every event carries, via `gtag('set')`: `page_type` (`home` | `privacy` | `not_f
 | --- | --- | --- | --- |
 | `page_view` | each page load | (automatic) + common params | automatic |
 | `select_content` | a project's repo/live link, or a More-work item | `content_type` (`project_link` \| `more_work`), `content_id` (project slug), `link_type` (`repo` \| `live` \| `other`), `section_id` | recommended |
-| `file_download` | any link to pdf/doc/docx/odt/rtf/ppt/pptx/key/zip | `file_name`, `file_extension`, `file_category` (`cv` if the file name contains cv/resume/curriculum, or the link has `data-cv`; else `other`), `link_url`, `section_id` | recommended, **key event** |
 | `contact_intent` | email link, Copy button, hand-copying the address, LinkedIn/GitHub/X profile link (outside project sections) | `method` (`email` \| `linkedin` \| `github` \| `x`), `contact_action` (`open` \| `copy` \| `copy_selection`), `section_id` | custom, **key event** |
 | `outbound_click` | any link off the site | `link_url` (no query string), `link_domain`, `link_type` (`project` \| `social` \| `other`), `section_id` | custom |
 | `nav_click` | in-site links (navbar anchors, Privacy, back to portfolio) | `link_target` (`#work`, `/privacy/`, …), `section_id` | custom |
@@ -65,13 +64,11 @@ Every event carries, via `gtag('set')`: `page_type` (`home` | `privacy` | `not_f
 | `page_not_found` | the GitHub Pages 404 page | `missing_path` (path only), `referrer_host` | custom |
 | `consent_update` | first choice and every later change | `consent_analytics`, `consent_marketing` (`granted` \| `denied`), `consent_trigger` (`first` \| `change`) | custom |
 
-There is no CV link on the site today. Add one (e.g. `<a href="/Georgakopoulos_CV.pdf">`) and it is tracked as `file_download` with `file_category=cv` automatically.
-
 Adding an event: add its params to `EventMap` in `lib/analytics/index.ts`, add a row above, then `track('my_event', {...})`. TypeScript rejects unknown events or wrong params. Never put emails, names or typed text in a parameter.
 
 ## GA4: custom definitions to register
 
-Admin → Data display → Custom definitions. All **event-scoped**. `link_url`, `link_domain`, `file_name`, `file_extension`, `percent_scrolled`, `content_type` are GA4 built-ins and need no registration.
+Admin → Data display → Custom definitions. All **event-scoped**. `link_url`, `link_domain`, `percent_scrolled`, `content_type` are GA4 built-ins and need no registration.
 
 | Dimension name | Event parameter |
 | --- | --- |
@@ -83,7 +80,6 @@ Admin → Data display → Custom definitions. All **event-scoped**. `link_url`,
 | Link target | `link_target` |
 | Contact method | `method` |
 | Contact action | `contact_action` |
-| File category | `file_category` |
 | Interaction | `interaction` |
 | Answer kind | `answer_kind` |
 | Fact ID | `fact_id` |
@@ -103,7 +99,7 @@ Admin → Data display → Custom definitions. All **event-scoped**. `link_url`,
 | First-touch term | `ft_term` |
 | First-touch referrer | `ft_referrer` |
 
-That is 27 of the 50 event-scoped slots.
+That is 26 of the 50 event-scoped slots.
 
 | Metric name | Event parameter | Unit |
 | --- | --- | --- |
@@ -117,7 +113,6 @@ Definitions only collect from the moment they are registered. Register them befo
 Admin → Data display → Events (they appear after their first hit; or create them in Key events):
 
 - `contact_intent`: the closest thing this site has to a conversion.
-- `file_download`: CV downloads, once a CV link exists.
 - Optional: `select_content` (someone opened a project's code or live app).
 
 ## Internal traffic (your own visits)
@@ -149,8 +144,8 @@ Values are lower-cased and hyphenated, so "Revolut" and "revolut" never split in
 ## GA4 admin checklist (left for you)
 
 - [ ] Register the custom dimensions and metrics above.
-- [ ] Mark `contact_intent` (and `file_download`) as key events.
-- [ ] Admin → Data streams → web stream → Enhanced measurement: switch **off** "File downloads" (this site sends its own richer `file_download`, so it would count twice). Switching off "Outbound clicks" and "Scrolls" avoids overlap with `outbound_click` / `scroll_depth`. Keep "Page views".
+- [ ] Mark `contact_intent` as a key event.
+- [ ] Admin → Data streams → web stream → Enhanced measurement: switch off "Outbound clicks" and "Scrolls" avoids overlap with `outbound_click` / `scroll_depth`. Keep "Page views".
 - [ ] Admin → Data collection → turn on **Google signals** (only used when a visitor grants marketing).
 - [ ] Admin → Data filters → the "Internal Traffic" filter (parameter `traffic_type` = `internal`): leave it in *Testing*, check in DebugView/Explorations that your hits carry it, then set it to **Active**. Then visit the site once with `?internal=1` on every device you use.
 - [ ] Admin → Data streams → Configure tag settings → **List unwanted referrals**: add any job portals that bounce applicants through redirects, if you see them as referrers.

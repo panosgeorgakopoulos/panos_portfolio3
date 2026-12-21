@@ -35,7 +35,7 @@ const googleConsent = ({ analytics, marketing }: ConsentState) => ({
 });
 
 /** Clarity only answers to these: keep its replay list filterable without duplicating GA. */
-const CLARITY_EVENTS = new Set<EventName>(['contact_intent', 'file_download', 'ask_question', 'demo_interact', 'select_content', 'page_not_found']);
+const CLARITY_EVENTS = new Set<EventName>(['contact_intent', 'ask_question', 'demo_interact', 'select_content', 'page_not_found']);
 
 const state = {
   page: 'home' as PageType,
