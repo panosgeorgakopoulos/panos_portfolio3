@@ -7,7 +7,7 @@ export const GA_MEASUREMENT_ID = 'G-N97G96T3CN';
  * Microsoft Clarity project ID (Clarity → Settings → Overview → Project ID).
  * Leave empty and Clarity is never loaded, listed as active, or contacted.
  */
-export const CLARITY_PROJECT_ID = 'zv0d4n2rdq';
+export const CLARITY_PROJECT_ID: string = 'zv0d4n2rdq';
 
 /**
  * 'advanced': gtag.js loads on every visit with all consent denied, so Google receives
