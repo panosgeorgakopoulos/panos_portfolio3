@@ -155,10 +155,10 @@ Done on 2026-12-21 (property `a376985265p515473769`, stream "Personal Website", 
 - [x] Enhanced measurement: "Scrolls" and "Outbound clicks" switched off (the site sends `scroll_depth` and `outbound_click`). Page views, site search, form interactions, video engagement and file downloads left on.
 - [x] Data filters → "Internal Traffic" (`traffic_type` = `internal`, exclude) set to **Active**. Visit the site once with `?internal=1` on every device you use.
 - [x] Data retention: already 14 months.
+- [x] Google signals: on (all regions). Only used for visitors who accept the marketing category.
 
 Still open:
 
-- [ ] Admin → Data collection → **Google signals**: enabling it means accepting Google's Advertising Features policy, so it is left for you. Without it, the "marketing" consent category has nothing to feed.
 - [ ] Admin → Data streams → Configure tag settings → **List unwanted referrals**: only if job portals show up as referrers.
 - [ ] Spot-check DebugView: open `/?internal=1&ga_debug=1`, accept, click around. (Internal hits are now excluded from reports, but DebugView still shows them.)
 
