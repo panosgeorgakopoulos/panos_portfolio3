@@ -143,7 +143,7 @@ Project settings, checked on 2026-12-21:
 - **Masking: Balanced** (Microsoft's default). Everything typed into a field is masked, as is text that looks sensitive (emails, numbers). The Sophie and MedBot demos, where typed text is echoed back, also carry `data-clarity-mask="true"`, so they are masked entirely. Strict would mask every heading too and make replays unreadable.
 - **Cookies: On.** Needed to stitch pages into one recording. Safe, because the script itself only loads after consent.
 - **Bot detection: On.**
-- **Google Analytics integration: not connected.** It needs an OAuth grant from your Google account; connect it under Settings → Setup if you want Clarity recordings linked from GA4.
+- **Google Analytics integration: connected** (by you, under Settings → Setup).
 - **IP blocking: none.** Your own visits are tagged `traffic_type=internal` instead (open the site once with `?internal=1` on each device); filter recordings by that custom tag.
 
 ## GA4 admin checklist (left for you)
