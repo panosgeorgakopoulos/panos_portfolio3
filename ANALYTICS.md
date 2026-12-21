@@ -43,7 +43,7 @@ Bump `CONSENT_REVISION` whenever processors or categories change: everyone is as
 
 ## Event taxonomy
 
-Every event carries, via `gtag('set')`: `page_type` (`home` | `privacy` | `not_found`), the first-touch attribution params `ft_source`, `ft_medium`, `ft_campaign`, `ft_content`, `ft_term`, `ft_referrer` (where present), and `traffic_type=internal` on your own devices.
+Every event carries, via the `gtag('config')` call: `page_type` (`home` | `privacy` | `not_found`), the first-touch attribution params `ft_source`, `ft_medium`, `ft_campaign`, `ft_content`, `ft_term`, `ft_referrer` (where present), and `traffic_type=internal` on your own devices.
 
 `section_id` means the same thing everywhere: the page region an element sits in. `hero`, a project slug (`laygrounded`, `sophie`, `medbot`, `nexus`, `metascribe`, `panhellenic`), `more`, `record`, `contact`, `nav`, or a `/privacy/` section id.
 
@@ -119,7 +119,7 @@ Admin → Data display → Events (they appear after their first hit; or create 
 
 - Visit any page with `?internal=1` on each of your browsers and devices. A `pg_internal` flag goes into localStorage, and every hit from then on carries `traffic_type=internal` (Clarity gets the same tag). The parameter is removed from the address bar straight away.
 - `?internal=0` clears it.
-- `?ga_debug=1` sends that browser session's events to GA4 **DebugView** (`?ga_debug=0` stops it). Combine them: `https://panosgeorgakopoulos.gr/?internal=1&ga_debug=1`.
+- `?ga_debug=1` sends that browser session's events to GA4 **DebugView** (`?ga_debug=0` stops it). Internal hits are dropped by the active Internal Traffic filter before DebugView, so debug with `?internal=0&ga_debug=1` and switch back with `?internal=1` afterwards.
 
 ## Tagged links per application
 
@@ -155,12 +155,12 @@ Done on 2026-12-21 (property `a376985265p515473769`, stream "Personal Website", 
 - [x] Enhanced measurement: "Scrolls" and "Outbound clicks" switched off (the site sends `scroll_depth` and `outbound_click`). Page views, site search, form interactions, video engagement and file downloads left on.
 - [x] Data filters → "Internal Traffic" (`traffic_type` = `internal`, exclude) set to **Active**. Visit the site once with `?internal=1` on every device you use.
 - [x] Data retention: already 14 months.
+- [x] DebugView spot-check (2026-12-21): events and their parameters arrive. Because the Internal Traffic filter is Active, internal hits do **not** show in DebugView either; to debug, open `/?internal=0&ga_debug=1`, then `/?internal=1` again when done.
 - [x] Google signals: on (all regions). Only used for visitors who accept the marketing category.
 
 Still open:
 
 - [ ] Admin → Data streams → Configure tag settings → **List unwanted referrals**: only if job portals show up as referrers.
-- [ ] Spot-check DebugView: open `/?internal=1&ga_debug=1`, accept, click around. (Internal hits are now excluded from reports, but DebugView still shows them.)
 
 ## Security headers
 

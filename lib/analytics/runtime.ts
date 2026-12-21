@@ -114,11 +114,12 @@ function loadGtag() {
 function configureGtag() {
   if (state.gaReady) return;
   loadGtag();
-  const common: Record<string, string> = { page_type: state.page, ...state.firstTouch };
-  if (state.internal) common.traffic_type = 'internal';
-  gtag('set', common);
+  // Page-wide params go in the config call: GA4 attaches config params to every event from this tag
+  // (page_view included). A gtag('set', {...}) of custom keys is not sent to GA4, so it is not used here.
   gtag('js', new Date());
   gtag('config', GA_MEASUREMENT_ID, {
+    page_type: state.page,
+    ...state.firstTouch,
     ...(state.internal ? { traffic_type: 'internal' } : {}),
     ...(state.debug ? { debug_mode: true } : {}),
   });
