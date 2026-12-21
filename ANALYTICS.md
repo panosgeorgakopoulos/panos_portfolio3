@@ -134,12 +134,17 @@ Values are lower-cased and hyphenated, so "Revolut" and "revolut" never split in
 
 ## Microsoft Clarity
 
-1. Create the project at clarity.microsoft.com and copy its **Project ID** (Settings → Overview).
-2. Put it in `CLARITY_PROJECT_ID` in `lib/analytics/config.ts`, then `npm run build`. The build adds Clarity's origins to the CSP, and the banner's cookie table starts listing Clarity's cookies. With the ID empty, Clarity is never loaded or contacted.
-3. In Clarity settings:
-   - **Masking**: Strict (or Balanced). The Sophie and MedBot demos, where typed text is echoed back, also carry `data-clarity-mask="true"`.
-   - **Cookies / consent**: make Clarity wait for the consent signal ("Cookie consent required" / consent mode ON), so it relies on the `consentv2` calls this site makes.
-   - Optionally connect GA4 under Settings → Setup → Google Analytics integration.
+Project ID: **`zv0d4n2rdq`** ("My personal website", industry Careers & Education), set in `CLARITY_PROJECT_ID` in `lib/analytics/config.ts`. The build adds Clarity's origins to the CSP and lists Clarity's cookies on `/privacy/`. Emptying the ID turns Clarity off completely: it is then never loaded or contacted.
+
+Clarity loads only after a visitor accepts analytics, and is told the consent state through `consentv2`. Rejecting later clears `_clck` / `_clsk`, calls `clarity('consent', false)` and reloads the page clean.
+
+Project settings, checked on 2026-12-21:
+
+- **Masking: Balanced** (Microsoft's default). Everything typed into a field is masked, as is text that looks sensitive (emails, numbers). The Sophie and MedBot demos, where typed text is echoed back, also carry `data-clarity-mask="true"`, so they are masked entirely. Strict would mask every heading too and make replays unreadable.
+- **Cookies: On.** Needed to stitch pages into one recording. Safe, because the script itself only loads after consent.
+- **Bot detection: On.**
+- **Google Analytics integration: not connected.** It needs an OAuth grant from your Google account; connect it under Settings → Setup if you want Clarity recordings linked from GA4.
+- **IP blocking: none.** Your own visits are tagged `traffic_type=internal` instead (open the site once with `?internal=1` on each device); filter recordings by that custom tag.
 
 ## GA4 admin checklist (left for you)
 
