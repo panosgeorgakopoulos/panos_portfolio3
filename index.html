@@ -2,8 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://*.google.gr; font-src 'self'; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://*.google.gr; frame-src 'none'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07080a" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <title>Panos Georgakopoulos · AI Engineer</title>
@@ -45,21 +47,14 @@
       }
     </script>
 
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-N97G96T3CN"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-N97G96T3CN');
-    </script>
-
-    <script type="module" crossorigin src="/assets/index-GKpH5Mq0.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-CdMUt4Xd.css">
+    <script type="module" crossorigin src="/assets/main-B7iEjnL3.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/styles-mNKoB5PJ.js">
+    <link rel="stylesheet" crossorigin href="/assets/styles-CgaUjgIC.css">
   </head>
   <body>
     <div id="root"></div>
     <noscript>
-      <p style="padding:24px;color:#e8ecf0;background:#07080a;font-family:system-ui,sans-serif">Panos Georgakopoulos, AI engineer in Athens. Email: pangegeorg@gmail.com · github.com/panosgeorgakopoulos</p>
+      <p class="noscript">Panos Georgakopoulos, AI engineer in Athens. Email: pangegeorg@gmail.com · github.com/panosgeorgakopoulos</p>
     </noscript>
   </body>
 </html>
