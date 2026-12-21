@@ -1,0 +1,175 @@
+/* CookieConsent, re-skinned with the site's own tokens (styles.css :root) and its two 3D keys:
+   In the bar, Accept and Reject are both the dark .btn-line key; in the settings panel Accept all is the lime .btn-signal.
+   Same size, same type, side by side (GDPR: equally easy). */
+
+#cc-main {
+  --cc-font-family: var(--sans);
+  --cc-bg: var(--bg-2);
+  --cc-primary-color: var(--text);
+  --cc-secondary-color: #a9b0ba;
+  --cc-link-color: var(--text);
+
+  --cc-btn-primary-bg: var(--signal);
+  --cc-btn-primary-color: var(--signal-ink);
+  --cc-btn-primary-border-color: transparent;
+  --cc-btn-primary-hover-bg: var(--signal);
+  --cc-btn-primary-hover-color: var(--signal-ink);
+  --cc-btn-primary-hover-border-color: transparent;
+  --cc-btn-secondary-bg: transparent;
+  --cc-btn-secondary-color: #a9b0ba;
+  --cc-btn-secondary-border-color: transparent;
+  --cc-btn-secondary-hover-bg: transparent;
+  --cc-btn-secondary-hover-color: var(--text);
+  --cc-btn-secondary-hover-border-color: transparent;
+  --cc-btn-border-radius: 10px;
+  --cc-modal-border-radius: 16px;
+  --cc-pm-toggle-border-radius: 999px;
+
+  --cc-separator-border-color: var(--line);
+  --cc-toggle-on-bg: var(--signal);
+  --cc-toggle-on-knob-bg: var(--signal-ink);
+  --cc-toggle-off-bg: #3b414b;
+  --cc-toggle-off-knob-bg: var(--text);
+  --cc-toggle-enabled-icon-color: var(--signal);
+  --cc-toggle-disabled-icon-color: #3b414b;
+  --cc-toggle-readonly-bg: #2a3a10;
+  --cc-toggle-readonly-knob-bg: var(--signal);
+  --cc-toggle-readonly-knob-icon-color: #2a3a10;
+
+  --cc-cookie-category-block-bg: var(--bg-3);
+  --cc-cookie-category-block-border: var(--line);
+  --cc-cookie-category-block-hover-bg: #191d23;
+  --cc-cookie-category-block-hover-border: var(--line-2);
+  --cc-cookie-category-expanded-block-bg: var(--bg-3);
+  --cc-cookie-category-expanded-block-hover-bg: #191d23;
+  --cc-section-category-border: var(--line);
+
+  --cc-overlay-bg: rgba(4, 5, 7, 0.72);
+  --cc-footer-bg: var(--bg-2);
+  --cc-footer-color: #a9b0ba;
+  --cc-footer-border-color: var(--line);
+  --cc-webkit-scrollbar-bg: var(--bg-3);
+  --cc-webkit-scrollbar-hover-bg: var(--signal);
+  --cc-modal-margin: clamp(12px, 2vw, 20px);
+}
+
+/* ---------- shared surface ---------- */
+
+#cc-main .cm,
+#cc-main .pm {
+  border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, #11141a, var(--bg-2) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 70px -24px rgba(0, 0, 0, 0.95);
+}
+#cc-main a { color: var(--text); font-weight: inherit; text-decoration-color: var(--line-2); text-underline-offset: 0.22em; }
+#cc-main a:hover { text-decoration-color: var(--signal); }
+/* CookieConsent focuses the dialog title for screen readers; that is not a control, so no ring. */
+#cc-main .cm__title:focus, #cc-main .pm__title:focus { outline: none; }
+#cc-main :is(a, button):focus-visible,
+#cc-main .section__toggle:focus-visible + .toggle__icon {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+
+/* ---------- the two keys ---------- */
+
+#cc-main :is(.cm__btn, .pm__btn) {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  font: 600 15px/1 var(--sans);
+  letter-spacing: 0.01em;
+  transform: translateY(0);
+  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease), filter 0.25s;
+}
+#cc-main :is(.cm__btn, .pm__btn)[data-role='all'] {
+  color: var(--signal-ink);
+  background: linear-gradient(180deg, #e2ff7a, var(--signal) 55%, #b3df22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), inset 0 -2px 0 rgba(0, 0, 0, 0.12), 0 4px 0 #6f8a12, 0 10px 20px -8px rgba(198, 244, 50, 0.45);
+}
+#cc-main :is(.cm__btn, .pm__btn):is([data-role='necessary'], [data-role='save']) {
+  color: var(--text);
+  background: linear-gradient(180deg, #242932, #171b21 60%, #12151a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(232, 236, 240, 0.14), 0 4px 0 #030405, 0 10px 20px -10px rgba(0, 0, 0, 0.9);
+}
+#cc-main :is(.cm__btn, .pm__btn):not([data-role='show']):hover { transform: translateY(-1px); filter: brightness(1.06); }
+#cc-main :is(.cm__btn, .pm__btn):not([data-role='show']):active { transform: translateY(4px); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.3); transition-duration: 0.06s; }
+
+/* "Settings" is a quiet text link: it opens a panel, it is not a third answer. */
+#cc-main .cm__btn[data-role='show'] {
+  min-height: 32px;
+  width: auto;
+  padding: 0 2px;
+  background: none;
+  box-shadow: none;
+  font: 500 13px/1 var(--mono);
+  color: #a9b0ba;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 0.3em;
+}
+#cc-main .cm__btn[data-role='show']:hover { color: var(--text); text-decoration-color: var(--signal); }
+
+/* ---------- banner: a slim, quiet strip along the bottom edge ---------- */
+
+#cc-main .cm.cm--bar.cm--inline {
+  max-width: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: rgba(10, 12, 15, 0.94);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, 0.9);
+}
+#cc-main .cm.cm--bar.cm--inline .cm__body {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 8px var(--gutter);
+  flex-direction: row;
+  align-items: center;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+}
+#cc-main .cm.cm--bar.cm--inline .cm__texts { padding: 0; flex: 1 1 18rem; }
+#cc-main .cm.cm--bar.cm--inline .cm__title { display: none; }
+#cc-main .cm.cm--bar.cm--inline .cm__desc { padding: 0; margin: 0; max-height: none; font-size: 13.5px; line-height: 1.45; color: #a9b0ba; }
+#cc-main .cm.cm--bar.cm--inline .cm__btns { padding: 0; margin: 0; border: 0; display: flex; flex-direction: row; align-items: center; gap: 8px 14px; flex-wrap: nowrap; flex: 0 0 auto; width: auto; max-width: none; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn-group { display: flex; gap: 8px; flex-direction: row; width: auto; margin: 0; padding: 0; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn { margin: 0; min-height: 34px; padding: 0 16px; font-size: 13.5px; flex: 0 0 auto; width: auto; }
+/* In the bar both answers are the same dark key, so nothing on the page shouts. */
+#cc-main .cm.cm--bar.cm--inline .cm__btn:is([data-role='all'], [data-role='necessary']) {
+  color: var(--text);
+  background: linear-gradient(180deg, #242932, #171b21 60%, #12151a);
+ box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(232, 236, 240, 0.14), 0 3px 0 #030405; }
+#cc-main .cm.cm--bar.cm--inline .cm__btn[data-role='show'] { min-height: 34px; font-size: 12.5px; }
+
+@media (max-width: 40rem) {
+  #cc-main .cm.cm--bar.cm--inline .cm__body { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  #cc-main .cm.cm--bar.cm--inline .cm__btns { width: 100%; }
+  #cc-main .cm.cm--bar.cm--inline .cm__btn-group:first-child { flex: 1 1 auto; }
+  #cc-main .cm.cm--bar.cm--inline .cm__btn-group:first-child .cm__btn { flex: 1 1 0; }
+}
+
+/* ---------- preferences ---------- */
+
+/* Size to the content: three rows don't need the library's fixed 600px. */
+#cc-main .pm--box { max-width: 30rem; height: auto; }
+#cc-main .pm__body { flex: 0 1 auto; }
+#cc-main .pm__header,
+#cc-main .pm__footer { padding: 16px 22px; }
+#cc-main .pm__body { padding: 14px 22px 18px; }
+#cc-main .pm__title { font-size: 18px; font-weight: 700; font-stretch: 108%; letter-spacing: -0.01em; }
+#cc-main .pm__section { margin-bottom: 10px; }
+#cc-main .pm__section-desc { font-size: 14px; line-height: 1.55; }
+#cc-main .pm__section-title { font-size: 15px; font-weight: 600; }
+#cc-main .pm__footer { gap: 10px; }
+#cc-main .pm__btn-group { gap: 10px; }
+#cc-main .pm__btn { margin: 0 !important; flex: 1 1 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  #cc-main { --cc-modal-transition-duration: 0s; }
+  #cc-main :is(.cm__btn, .pm__btn) { transition: none; }
+}
+
+@media print { #cc-main { display: none !important; } }
