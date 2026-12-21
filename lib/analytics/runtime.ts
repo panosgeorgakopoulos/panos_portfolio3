@@ -48,7 +48,7 @@ const state = {
   firstTouch: {} as Record<string, string>,
 };
 const beforeConfig: [string, Record<string, unknown>][] = [];
-let started = false;
+let booting: Promise<void> | null = null;
 
 // ---------- owner switches ----------
 
@@ -114,11 +114,12 @@ function loadGtag() {
 function configureGtag() {
   if (state.gaReady) return;
   loadGtag();
-  const common: Record<string, string> = { page_type: state.page, ...state.firstTouch };
-  if (state.internal) common.traffic_type = 'internal';
-  gtag('set', common);
+  // Page-wide params go in the config call: GA4 attaches config params to every event from this tag
+  // (page_view included). A gtag('set', {...}) of custom keys is not sent to GA4, so it is not used here.
   gtag('js', new Date());
   gtag('config', GA_MEASUREMENT_ID, {
+    page_type: state.page,
+    ...state.firstTouch,
     ...(state.internal ? { traffic_type: 'internal' } : {}),
     ...(state.debug ? { debug_mode: true } : {}),
   });
@@ -189,9 +190,8 @@ function onChange(s: ConsentState, prev: ConsentState) {
   track('consent_update', { consent_analytics: g(s.analytics), consent_marketing: g(s.marketing), consent_trigger: 'change' });
 
   if (prev.analytics && !s.analytics && state.clarityLoaded) {
-    // Clarity cannot be unloaded: tell it to forget this browser, clear its cookies, and start a clean page.
+    // Clarity cannot be unloaded: tell it to forget this browser (its cookies are already erased above), then start a clean page.
     clarity('consent', false);
-    eraseCookies(clearPatterns('analytics'));
     setTimeout(() => location.reload(), 300);
   }
 }
@@ -217,9 +217,12 @@ function sink<K extends EventName>(name: K, params: EventMap[K]) {
 
 // ---------- boot ----------
 
-export async function init(page: PageType): Promise<void> {
-  if (started) return;
-  started = true;
+/** Starts everything once; later calls (e.g. an early "Cookie settings" click) wait for the same boot. */
+export function init(page: PageType): Promise<void> {
+  return (booting ??= boot(page));
+}
+
+async function boot(page: PageType): Promise<void> {
   state.page = page;
 
   readSwitches();

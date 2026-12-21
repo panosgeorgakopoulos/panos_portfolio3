@@ -1,4 +1,4 @@
-import { Profile, Project, MoreItem, Fact, Record, SkillNode } from './types';
+import { Profile, Project, MoreItem, Fact, RecordItem, SkillNode } from './types';
 
 const GH = 'https://github.com/panosgeorgakopoulos';
 
@@ -63,7 +63,7 @@ export const PROJECTS: Project[] = [
     visibility: 'public',
     link: `${GH}/sophie`,
     summary:
-      'An independent assistant that answers questions about the Institut Français de Grèce in Greek, French and English, built on the institute’s public information. Public answers come only from approved facts, shown with their source and evidence quote; when evidence is missing, conflicting or ambiguous, Sophie abstains or asks a clarifying question. It is not an official IFG product and is not in official use.',
+      'An independent assistant that answers questions about the Institut français de Grèce in Greek, French and English, built on the institute’s public information. Public answers come only from approved facts, shown with their source and evidence quote; when evidence is missing, conflicting or ambiguous, Sophie abstains or asks a clarifying question. It is not an official IFG product and is not in official use.',
     facts: [
       'Contacts, dates, fees and addresses rendered without a model',
       'Hybrid retrieval: pgvector halfvec dense search plus Postgres full-text, fused by reciprocal rank',
@@ -191,7 +191,7 @@ export const MORE: MoreItem[] = [
   { title: 'Healthcare Management', note: 'Patients, doctors and admins; booking with a 3-day cancellation rule; BCrypt auth.', stack: ['Java', 'Servlets', 'MySQL'], year: '2025', visibility: 'public', link: `${GH}/Healthcare-Management-System` },
 ];
 
-export const RECORD: Record[] = [
+export const RECORD: RecordItem[] = [
   {
     period: 'Jul 2026 – Present',
     role: 'Founder & Lead Engineer',

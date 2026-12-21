@@ -2,7 +2,7 @@ import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { CLARITY_PROJECT_ID } from './lib/analytics/config';
-import { STORAGE_ITEMS_ALL, type Category } from './lib/analytics/cookies';
+import { STORAGE_ITEMS, type Category } from './lib/analytics/cookies';
 
 // GitHub Pages cannot send headers, so the policy ships as a <meta> tag (frame-ancestors and
 // reporting are unavailable there). Origins follow the analytics config: Clarity's are only
@@ -42,7 +42,7 @@ const LABEL: Record<Category, string> = { necessary: 'Strictly necessary', analy
 // The privacy policy's storage table, rendered from the same list the consent banner uses.
 function cookieTables(): string {
   return (Object.keys(LABEL) as Category[]).map(cat => {
-    const rows = STORAGE_ITEMS_ALL.filter(i => i.category === cat)
+    const rows = STORAGE_ITEMS.filter(i => i.category === cat)
       .map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.provider)}</td><td>${esc(i.expiry)}</td><td>${esc(i.purpose)}</td></tr>`).join('');
     return `<div class="cookie-group"><div class="table-wrap"><table class="cookie-table"><caption>${LABEL[cat]}</caption>` +
       `<thead><tr><th scope="col">Name</th><th scope="col">Set by</th><th scope="col">Expires</th><th scope="col">Purpose</th></tr></thead>` +

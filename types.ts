@@ -62,7 +62,7 @@ export interface Fact {
   keywords: string[];
 }
 
-export interface Record {
+export interface RecordItem {
   period: string;
   role: string;
   org: string;

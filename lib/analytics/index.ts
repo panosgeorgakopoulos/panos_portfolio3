@@ -61,6 +61,7 @@ export function setSink(s: Sink): void {
 
 let runtime: Promise<typeof import('./runtime')> | null = null;
 const loadRuntime = () => (runtime ??= import('./runtime'));
+let currentPage: PageType | null = null;
 
 /**
  * Boots consent, gtag, Clarity and auto-tracking. Call once per page.
@@ -68,6 +69,7 @@ const loadRuntime = () => (runtime ??= import('./runtime'));
  * fonts and hero for bandwidth. Events tracked meanwhile are queued above; web-vitals reads buffered entries.
  */
 export function startAnalytics(page: PageType): void {
+  currentPage = page;
   const boot = () => { loadRuntime().then(r => r.init(page)).catch(() => { /* blocked by an extension or offline: the site works regardless */ }); };
   const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(boot, { timeout: 2000 }) : setTimeout(boot, 1));
   if (document.readyState === 'complete') idle();
@@ -76,5 +78,8 @@ export function startAnalytics(page: PageType): void {
 
 /** Reopens the consent preferences. Wire it to every "Cookie settings" control. */
 export function openCookieSettings(): void {
-  loadRuntime().then(r => r.showPreferences()).catch(() => {});
+  // Clicked before the delayed boot: start it now, then open the panel once CookieConsent is configured.
+  loadRuntime()
+    .then(async r => { if (currentPage) await r.init(currentPage); r.showPreferences(); })
+    .catch(() => { /* blocked by an extension or offline */ });
 }

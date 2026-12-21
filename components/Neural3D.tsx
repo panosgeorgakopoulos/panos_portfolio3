@@ -348,6 +348,8 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
     const layerHit = [-1, -1, -1, -1];
     let passStart = -1;
     const burst = () => {
+      // Forget waves that have finished, so repeated clicks don't accumulate state.
+      for (const id of burstSeen.keys()) if (!signals.some(sg => sg.burst === id)) burstSeen.delete(id);
       burstId++;
       burstSeen.set(burstId, new Set());
       passStart = performance.now() / 1000;

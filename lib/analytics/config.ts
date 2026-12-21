@@ -33,4 +33,3 @@ export const STORAGE = {
 } as const;
 
 export const PRIVACY_PATH = '/privacy/';
-export const CONTACT_EMAIL = 'pangegeorg@gmail.com';

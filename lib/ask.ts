@@ -7,7 +7,7 @@ export type AskResult =
   | { kind: 'clarify'; options: Fact[] };
 
 const tokenize = (q: string) =>
-  q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9-]+/).filter(Boolean);
+  q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9-]+/).filter(Boolean);
 
 const STOP = new Set(['does', 'did', 'is', 'are', 'can', 'he', 'his', 'him', 'the', 'a', 'an', 'of', 'to', 'in', 'with', 'and', 'or', 'for', 'on', 'any', 'have', 'has', 'you', 'me', 'i', 'it', 'about']);
 

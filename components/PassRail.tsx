@@ -29,7 +29,8 @@ const PassRail: React.FC = () => {
         setOn(workTop <= rail.current.getBoundingClientRect().top);
         const start = work.offsetTop - window.innerHeight * 0.5;
         const end = document.documentElement.scrollHeight - window.innerHeight;
-        const p = Math.min(1, Math.max(0, (window.scrollY - start) / (end - start)));
+        const span = end - start;
+        const p = span > 0 ? Math.min(1, Math.max(0, (window.scrollY - start) / span)) : 1;
         fill.current.style.setProperty('--p', String(p));
       });
     };
