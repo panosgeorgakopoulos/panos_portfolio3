@@ -92,12 +92,12 @@ Admin → Data display → Custom definitions. All **event-scoped**. `link_url`,
 | Consent analytics | `consent_analytics` |
 | Consent marketing | `consent_marketing` |
 | Consent trigger | `consent_trigger` |
-| First-touch source | `ft_source` |
-| First-touch medium | `ft_medium` |
-| First-touch campaign | `ft_campaign` |
-| First-touch content | `ft_content` |
-| First-touch term | `ft_term` |
-| First-touch referrer | `ft_referrer` |
+| First touch source | `ft_source` |
+| First touch medium | `ft_medium` |
+| First touch campaign | `ft_campaign` |
+| First touch content | `ft_content` |
+| First touch term | `ft_term` |
+| First touch referrer | `ft_referrer` |
 
 That is 26 of the 50 event-scoped slots.
 
@@ -146,16 +146,21 @@ Project settings, checked on 2026-12-21:
 - **Google Analytics integration: connected** (by you, under Settings → Setup).
 - **IP blocking: none.** Your own visits are tagged `traffic_type=internal` instead (open the site once with `?internal=1` on each device); filter recordings by that custom tag.
 
-## GA4 admin checklist (left for you)
+## GA4 admin checklist
 
-- [ ] Register the custom dimensions and metrics above.
-- [ ] Mark `contact_intent` as a key event.
-- [ ] Admin → Data streams → web stream → Enhanced measurement: switch off "Outbound clicks" and "Scrolls" avoids overlap with `outbound_click` / `scroll_depth`. Keep "Page views".
-- [ ] Admin → Data collection → turn on **Google signals** (only used when a visitor grants marketing).
-- [ ] Admin → Data filters → the "Internal Traffic" filter (parameter `traffic_type` = `internal`): leave it in *Testing*, check in DebugView/Explorations that your hits carry it, then set it to **Active**. Then visit the site once with `?internal=1` on every device you use.
-- [ ] Admin → Data streams → Configure tag settings → **List unwanted referrals**: add any job portals that bounce applicants through redirects, if you see them as referrers.
-- [ ] Data retention is already 14 months: nothing to do.
-- [ ] After deploying, open `/?internal=1&ga_debug=1`, accept, click around, and confirm in DebugView.
+Done on 2026-12-21 (property `a376985265p515473769`, stream "Personal Website", G-N97G96T3CN):
+
+- [x] All 26 custom dimensions and 2 custom metrics above registered (event scope). GA4 does not allow hyphens in display names, hence "First touch source" etc.
+- [x] `contact_intent` marked as a key event.
+- [x] Enhanced measurement: "Scrolls" and "Outbound clicks" switched off (the site sends `scroll_depth` and `outbound_click`). Page views, site search, form interactions, video engagement and file downloads left on.
+- [x] Data filters → "Internal Traffic" (`traffic_type` = `internal`, exclude) set to **Active**. Visit the site once with `?internal=1` on every device you use.
+- [x] Data retention: already 14 months.
+
+Still open:
+
+- [ ] Admin → Data collection → **Google signals**: enabling it means accepting Google's Advertising Features policy, so it is left for you. Without it, the "marketing" consent category has nothing to feed.
+- [ ] Admin → Data streams → Configure tag settings → **List unwanted referrals**: only if job portals show up as referrers.
+- [ ] Spot-check DebugView: open `/?internal=1&ga_debug=1`, accept, click around. (Internal hits are now excluded from reports, but DebugView still shows them.)
 
 ## Security headers
 
