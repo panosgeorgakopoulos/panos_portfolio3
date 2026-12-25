@@ -22,6 +22,8 @@ export const STORAGE_ITEMS: StorageItem[] = [
   { name: STORAGE.internal, provider: 'This site (local storage)', purpose: 'Marks the site owner’s own devices so their visits are excluded from the statistics. Never set for visitors.', expiry: 'Until cleared', category: 'necessary' },
   { name: STORAGE.debug, provider: 'This site (session storage)', purpose: 'Owner-only switch that routes analytics events to the GA4 debugging view.', expiry: 'End of the browser session', category: 'necessary' },
 
+  { name: 'xmas_off', provider: 'This site (local storage)', purpose: 'Remembers that you switched the holiday decorations off. Only set if you do.', expiry: 'Until you switch them back on or clear it', category: 'necessary' },
+
   { name: '_ga', provider: 'Google Analytics (cookie)', purpose: 'A random ID that lets Google Analytics tell returning browsers from new ones.', expiry: '2 years', category: 'analytics', clear: /^_ga$/ },
   { name: `_ga_${GA_STREAM}`, provider: 'Google Analytics (cookie)', purpose: 'Keeps the current visit (session) together.', expiry: '2 years', category: 'analytics', clear: /^_ga_/ },
   { name: STORAGE.firstTouch, provider: 'This site (session storage)', purpose: 'Remembers which link or campaign brought you here, so it stays attributed if you open another page.', expiry: 'End of the browser session', category: 'analytics' },

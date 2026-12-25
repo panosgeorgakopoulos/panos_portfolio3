@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { cardIsUp } from '../xmas/season';
 
 // A faint field of drifting points behind the whole page. Neighbours link up when they come close,
 // and the field shifts with scroll so the page always feels in motion.
@@ -61,7 +62,7 @@ const LatentField: React.FC = () => {
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (!document.hidden) draw(dt);
+      if (!document.hidden && !cardIsUp()) draw(dt);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

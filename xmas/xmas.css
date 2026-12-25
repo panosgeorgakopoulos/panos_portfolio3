@@ -1,0 +1,74 @@
+/* Holiday theme. Applies only while <html> has the .xmas class (cards and the switch excepted). */
+
+.xmas-snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+.xmas-fx { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+
+/* snow settling on edges */
+.xmas .island-body::before, .xmas .btn::before, .xmas .more-lead::before, .xmas .demo::after {
+  content: ''; position: absolute; top: -7px; left: 8px; right: 8px; height: 16px; pointer-events: none;
+  background: url('/xmas/cap.svg') 0 0 / 96px 16px repeat-x; border-radius: 14px 14px 8px 8px / 12px 12px 6px 6px;
+  transform-origin: 50% 80%; animation: settle 7s var(--ease) 1.5s backwards;
+}
+.xmas .island-body::before { left: 22px; right: 22px; top: -8px; }
+.xmas .more-lead, .xmas .demo { position: relative; }
+.xmas .xc .btn::before { content: none; }
+@keyframes settle { from { transform: scaleY(0); opacity: 0; } }
+
+/* navbar lights */
+.xmas-lights { position: absolute; left: 0; top: 100%; pointer-events: none; overflow: visible; }
+.xmas-bulb { filter: drop-shadow(0 0 4px currentColor); animation: twinkle 2.8s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* tree labels sit over needles */
+.is-tree .n3-label { text-shadow: 0 0 4px #07080a, 0 0 8px #07080a, 0 1px 2px #07080a; color: #fff; }
+.is-tree .n3-label.l3, .is-tree .n3-label.is-flag { color: var(--signal); }
+.is-tree .n3-label.is-dim { color: rgba(232, 236, 240, 0.22); }
+
+/* bot take-off */
+.bot.is-flying { opacity: 1; transition: none; }
+.bot.is-flying > * { animation: takeoff 1.4s cubic-bezier(0.6, 0, 0.8, 0.4) forwards; }
+@keyframes takeoff { 0% { transform: none; } 15% { transform: translateY(8px); } 100% { transform: translateY(-115vh); } }
+
+/* Panos */
+.xmas-me { display: block; transform-origin: 50% 100%; animation: sway 5s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+
+/* gift */
+.xmas-corner { position: absolute; right: calc(var(--gutter) + 56px); bottom: 160px; display: flex; align-items: flex-end; gap: 18px; }
+.xmas-corner .xmas-me { width: 150px; }
+.xmas-gift { padding: 0; border: 0; background: none; width: 92px; display: grid; gap: 8px; justify-items: center; font: 600 12.5px var(--mono); color: var(--text); }
+.xmas-gift svg { width: 100%; overflow: visible; display: block; }
+.xmas-gift:hover svg { animation: jiggle 0.5s ease-in-out; }
+.xmas-lid { transform-origin: 90px 46px; transition: transform 0.6s var(--ease); }
+.xmas-gift.is-open .xmas-lid { transform: translate(6px, -16px) rotate(24deg); }
+@keyframes jiggle { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.xmas-wish { position: absolute; right: calc(100% + 14px); bottom: 84px; width: 250px; font-size: 15.5px; line-height: 1.45; }
+.xmas-wish.is-open { padding: 14px 16px; border-radius: 12px; background: var(--text); color: #14171c; animation: pop 0.5s var(--ease); }
+.xmas-wish b { display: block; font-size: 18px; }
+@keyframes pop { from { opacity: 0; transform: translateY(12px) scale(0.92); } }
+
+/* switch: the footer keeps clear of it */
+.contact-foot { padding-bottom: 56px; }
+.xmas-switch {
+  position: fixed; left: clamp(12px, 2.4vw, 32px); bottom: clamp(12px, 2.4vw, 32px); z-index: 45;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: rgba(13, 15, 18, 0.88); color: var(--text); font: 500 12px var(--mono);
+}
+.xmas-switch svg { color: var(--muted); }
+.xmas-switch i { width: 26px; height: 14px; border-radius: 9px; background: var(--bg-3); box-shadow: inset 0 0 0 1px var(--line-2); position: relative; }
+.xmas-switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: transform 0.25s var(--ease); }
+.xmas-switch[aria-checked='true'] svg { color: var(--signal); }
+.xmas-switch[aria-checked='true'] i::after { transform: translateX(12px); background: var(--signal); }
+
+@media (max-width: 1239px) {
+  .xmas-corner { position: relative; right: auto; bottom: auto; margin-top: 30px; width: max-content; }
+  .xmas-corner .xmas-me { width: 130px; }
+  .xmas-wish { right: auto; left: 0; }
+  .xmas-wish.is-open { position: static; width: 170px; order: 3; align-self: center; margin-left: 10px; font-size: 14px; }
+  .contact-foot { margin-top: 30px; }
+}
+@media (max-width: 560px) {
+  .xmas-corner { width: auto; flex-wrap: wrap; }
+  .xmas-wish.is-open { width: 100%; order: -1; margin: 0 0 10px; }
+}
+@media (max-width: 900px) { .xmas-switch span { display: none; } }

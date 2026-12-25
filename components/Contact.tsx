@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Check, Copy, Github, Linkedin, Mail } from 'lucide-react';
 import { PROFILE } from '../constants';
 import { useReveal } from '../lib/hooks';
 import { openCookieSettings, track } from '../lib/analytics';
+import { useXmas } from '../xmas/season';
+
+const Gift = lazy(() => import('../xmas/Gift'));
 
 const XMark = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.3L5.3 21H2.2l7.2-8.3L2 3h6.4l4.4 5.8L17.8 3Zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5Z" fill="currentColor" /></svg>
@@ -11,6 +14,7 @@ const XMark = () => (
 const Contact: React.FC = () => {
   const ref = useReveal<HTMLElement>();
   const [copied, setCopied] = useState(false);
+  const xmas = useXmas();
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(PROFILE.email);
@@ -40,6 +44,7 @@ const Contact: React.FC = () => {
           <li><a href={`https://${PROFILE.socials.github}`} target="_blank" rel="noreferrer"><Github size={18} aria-hidden /> GitHub</a></li>
           <li><a href={`https://${PROFILE.socials.twitter}`} target="_blank" rel="noreferrer"><XMark /> X</a></li>
         </ul>
+        {xmas && <Suspense fallback={null}><Gift /></Suspense>}
         <div className="contact-foot">
           <p>© {new Date().getFullYear()} {PROFILE.name} · Athens · Built with React and canvas</p>
           <p className="foot-links">

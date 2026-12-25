@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PROFILE, PROJECTS } from '../constants';
 import { useScrollSpy } from '../lib/useScrollSpy';
+import { useXmas } from '../xmas/season';
+import FairyLights from '../xmas/FairyLights';
 
 const LINKS = [
   { label: 'Work', href: '#work', ids: PROJECTS.map(p => p.slug) },
@@ -40,6 +42,7 @@ const Navbar: React.FC = () => {
     return () => ro.disconnect();
   }, [active, compact]);
 
+  const xmas = useXmas();
   const r = box.h / 2;
 
   return (
@@ -51,6 +54,7 @@ const Navbar: React.FC = () => {
             <rect x="0.5" y="0.5" width={box.w - 1} height={box.h - 1} rx={r} pathLength={100} className="orbit-signal" />
           </svg>
         )}
+        {xmas && box.w > 0 && <FairyLights w={box.w} h={box.h} />}
         <a href="#top" className="island-mark" aria-label={`${PROFILE.name}, back to top`}>
           <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
             <path d="M6 8 L16 16 L6 24 M16 16 L26 16" className="mark-edge" />

@@ -5,6 +5,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { ChevronRight, RotateCcw, Rotate3d, Zap } from 'lucide-react';
 import { buildNet, LAYER_NAMES } from '../lib/net';
+import { BAUBLE, TREE_BOX, drawBauble, growTree, treePos, treeRail } from '../xmas/tree';
 
 // The hero network in 3D. Same graph as the 2D canvas; layers sit on curved planes in depth,
 // the scene orbits slowly, and every node can be hovered, pinned, focused or opened.
@@ -39,7 +40,7 @@ interface Api {
   setAuto(v: boolean): void;
 }
 
-const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
+const Neural3D: React.FC<{ vertical: boolean; tree?: boolean }> = ({ vertical, tree = false }) => {
   const wrap = useRef<HTMLDivElement>(null);
   const labelRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const headerRefs = useRef<(HTMLSpanElement | null)[]>([]);
@@ -73,6 +74,7 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
 
     // ---------- textures and node sprites ----------
     const ringTex = texture((c, s) => {
+      if (tree) { drawBauble(c, s); return; }
       c.fillStyle = '#07080a';
       c.beginPath(); c.arc(s / 2, s / 2, s * 0.4, 0, Math.PI * 2); c.fill();
       c.lineWidth = s * 0.075; c.strokeStyle = '#fff'; c.stroke();
@@ -86,6 +88,7 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
 
     const sizeOf = (i: number) => {
       const n = nodes[i];
+      if (tree) return n.layer === 1 ? (n.id === 'laygrounded' ? 0.42 : 0.34) : 0.28;
       return n.layer === 0 ? 0.14 : n.layer === 1 ? (n.id === 'laygrounded' ? 0.32 : 0.23) : n.layer === 2 ? 0.17 : 0.26;
     };
 
@@ -129,6 +132,8 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
     grid.renderOrder = -1;
     group.add(grid);
 
+    const xmas = tree ? growTree(group, glowTex, vertical) : null;
+
     // ---------- signals ----------
     const headPos = new Float32Array(MAX_SIGNALS * 3);
     const headGeo = new THREE.BufferGeometry();
@@ -161,7 +166,12 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       const counts = Array.from({ length: layerCount }, (_, l) => nodes.filter(n => n.layer === l).length);
       let hw: number, hh: number;
       let railAt: (l: number, u: number) => THREE.Vector3;
-      if (!vertical) {
+      if (tree) {
+        nodes.forEach((n, i) => treePos(n, counts[n.layer], pos[i]));
+        railAt = treeRail;
+        grid.position.set(0, TREE_BOX.floor, 0);
+        hw = TREE_BOX.hw; hh = TREE_BOX.hh;
+      } else if (!vertical) {
         const X = 3.4;
         const H = clamp((X + 2.4) / aspect - 0.8, 2.0, 3.4);
         nodes.forEach((n, i) => {
@@ -199,13 +209,13 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       });
 
       // Leave room under the network for the controls row.
-      group.position.set(vertical ? 0 : -0.45, vertical ? 0.35 : 0.15, 0);
+      group.position.set(vertical || tree ? 0 : -0.45, tree ? 0.3 : vertical ? 0.35 : 0.15, 0);
       gridMat.opacity = vertical ? 0.035 : 0.055;
       parts.forEach((p, i) => p.g.position.copy(pos[i]));
       edges.forEach((e, i) => {
         const a = pos[e.from], b = pos[e.to], c = curves[i];
         c.v0.copy(a); c.v3.copy(b);
-        if (!vertical) {
+        if (!vertical && !tree) {
           const mx = (a.x + b.x) / 2;
           c.v1.set(mx, a.y, a.z); c.v2.set(mx, b.y, b.z);
         } else {
@@ -229,7 +239,7 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
     let spin = 0, spinSpeed = 0, userPitch = 0, velYaw = 0, velPitch = 0, resetting = false, holdUntil = 0;
     let autoOn = true, autoT = 0;
     let parX = 0, parY = 0;
-    const screen = nodes.map(() => ({ x: 0, y: 0, z: 0, depth: 1 }));
+    const screen = nodes.map(() => ({ x: 0, y: 0, z: 0, depth: 1, front: 0 }));
 
     const trace = (n: number) => {
       const es = new Set<number>(), ns = new Set<number>([n]);
@@ -457,10 +467,12 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       const near = dist * (1.4 - 0.4 * intro);
       nodes.forEach((n, i) => {
         v.copy(pos[i]).applyMatrix4(group.matrixWorld);
+        const front = v.z;
         view.copy(v).applyMatrix4(camera.matrixWorldInverse);
         v.project(camera);
         const s = screen[i];
         s.x = (v.x + 1) / 2 * w; s.y = (1 - v.y) / 2 * h; s.z = view.z;
+        s.front = front;
         s.depth = clamp(1 - (-view.z - (near - 1.2)) / 3.2, 0.45, 1);
       });
 
@@ -476,8 +488,8 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
         const sz = p.size * appear * (1 + p.hover * 0.45);
         p.ring.scale.set(sz, sz, 1);
         (p.ring.material as THREE.SpriteMaterial).opacity = dim * screen[i].depth * appear;
-        (p.ring.material as THREE.SpriteMaterial).color.copy(on || n.layer === 3 || n.id === 'laygrounded' ? SIGNAL : MUTED);
-        const coreA = Math.max(n.id === 'laygrounded' ? 0.95 : 0, p.fire, p.hover);
+        (p.ring.material as THREE.SpriteMaterial).color.copy(on || n.layer === 3 || n.id === 'laygrounded' ? SIGNAL : tree ? BAUBLE[n.layer] : MUTED);
+        const coreA = Math.max(n.id === 'laygrounded' && !tree ? 0.95 : 0, p.fire, p.hover);
         p.core.scale.set(sz * 0.42, sz * 0.42, 1);
         (p.core.material as THREE.SpriteMaterial).opacity = coreA * dim * appear;
         const gs = sz * (2.4 + p.fire * 2.2 + p.hover * 1.5);
@@ -511,11 +523,12 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
         const appear = ease((t - n.born - 0.15) / 0.5);
         const r = (sizeOf(i) / 2) / (Math.max(0.5, -s.z) * tanHalf) * (h / 2);
         let tf: string;
-        if (vertical) tf = n.index % 2 ? `translate(-50%, calc(-100% - ${r + 6}px))` : `translate(-50%, ${r + 6}px)`;
+        if (tree) tf = `translate(-50%, ${r + 3}px)`;
+        else if (vertical) tf = n.index % 2 ? `translate(-50%, calc(-100% - ${r + 6}px))` : `translate(-50%, ${r + 6}px)`;
         else if ((n.layer === 0) === (facing >= 0)) tf = `translate(calc(-100% - ${r + 10}px), -50%)`;
         else tf = `translate(${r + 10}px, -50%)`;
         el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) ${tf}`;
-        const show = i === f0 || (f0 >= 0 && litNodes.has(i)) ? 1 : (n.layer === 1 || n.layer === 3 ? legibleMain : legibleSmall);
+        const show = i === f0 || (f0 >= 0 && litNodes.has(i)) ? 1 : (tree ? clamp((s.front - 0.15) / 0.3, 0, 1) : n.layer === 1 || n.layer === 3 ? legibleMain : legibleSmall);
         const a = appear * (0.55 + 0.45 * s.depth) * show;
         el.style.opacity = String(a);
         el.style.pointerEvents = a < 0.15 ? 'none' : '';
@@ -531,7 +544,7 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
           const y = ids.reduce((a, i) => a + screen[i].y, 0) / ids.length - 34;
           el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
         }
-        el.style.opacity = String(0.9 * ease((t - 0.1) / 0.6) * legibleHead);
+        el.style.opacity = tree ? '0' : String(0.9 * ease((t - 0.1) / 0.6) * legibleHead);
       });
 
       // Forward pass: light each step and layer heading as the wave reaches it
@@ -557,6 +570,7 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
         tipRef.current.style.transform = `translate3d(${clamp(x, 8, w - tw - 8).toFixed(1)}px, ${clamp(y, 8, h - th - 8).toFixed(1)}px, 0)`;
       }
 
+      xmas?.update(t, intro, passOn);
       renderer.render(scene, camera);
       if (visible) raf = requestAnimationFrame(frame);
     };
@@ -583,13 +597,14 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       grid.geometry.dispose(); gridMat.dispose();
       parts.forEach(p => [p.ring, p.core, p.glow].forEach(s => s.material.dispose()));
       [ringTex, coreTex, glowTex].forEach(tx => tx.dispose());
+      xmas?.dispose();
       headGeo.dispose(); trailGeo.dispose();
       (heads.material as THREE.Material).dispose(); (trails.material as THREE.Material).dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
     };
-  }, [net, vertical]);
+  }, [net, vertical, tree]);
 
   const node = tip ? net.nodes[tip.i] : null;
   const hint = !node || !tip ? '' :
@@ -598,7 +613,7 @@ const Neural3D: React.FC<{ vertical: boolean }> = ({ vertical }) => {
     tip.pinned ? 'Path pinned · click again to release' : 'Click to pin this path';
 
   return (
-    <div className={`net3d${vertical ? ' is-vertical' : ''}`} ref={wrap} role="group" aria-label="Interactive network: skills feed projects, projects feed capabilities, capabilities feed roles">
+    <div className={`net3d${vertical ? ' is-vertical' : ''}${tree ? ' is-tree' : ''}`} ref={wrap} role="group" aria-label="Interactive network: skills feed projects, projects feed capabilities, capabilities feed roles">
       <div className="n3-headers" aria-hidden>
         {LAYER_NAMES.map((l, i) => <span key={l} ref={el => { headerRefs.current[i] = el; }}>{l}</span>)}
       </div>

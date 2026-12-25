@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import LatentField from './components/LatentField';
@@ -9,6 +9,9 @@ import RecordSection from './components/RecordSection';
 import Contact from './components/Contact';
 import BackToTop from './components/BackToTop';
 import { PROJECTS } from './constants';
+import { IN_SEASON } from './xmas/season';
+
+const Xmas = lazy(() => import('./xmas/Xmas'));
 
 const App: React.FC = () => (
   <>
@@ -24,6 +27,7 @@ const App: React.FC = () => (
     </main>
     <Contact />
     <BackToTop />
+    {IN_SEASON && <Suspense fallback={null}><Xmas /></Suspense>}
   </>
 );
 

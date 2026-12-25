@@ -5,6 +5,10 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import { startAnalytics } from './lib/analytics';
+import { captureCard } from './xmas/season';
+
+// Before anything can read the address: a card link's name must not reach analytics.
+captureCard();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
