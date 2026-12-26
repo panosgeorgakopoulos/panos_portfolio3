@@ -23,7 +23,7 @@ function contentSecurityPolicy(): string {
     "default-src 'self'",
     ["script-src 'self'", 'https://www.googletagmanager.com', ...clarityScripts].join(' '),
     "style-src 'self'",
-    ["img-src 'self'", ...google, ...clarity].join(' '),
+    ["img-src 'self' blob:", ...google, ...clarity].join(' '),
     "font-src 'self'",
     ["connect-src 'self'", ...google, ...clarity].join(' '),
     "frame-src 'none'",

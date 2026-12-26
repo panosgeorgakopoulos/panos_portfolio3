@@ -40,24 +40,36 @@ export function greeting(greek = false): string {
 // reaches Google Analytics or Clarity through the page address.
 
 const PREFIX = '#for-';
-let card: string | null = null; // '' is a card without a name
+export type CardFor = { name: string; from: string }; // empty: a card without a name, a card from Panos himself
+let card: CardFor | null = null;
 
-/** '-' is a space and '--' a real hyphen. Names only: letters, spaces and a little punctuation, so links can't carry other messages. */
+/** Names only: letters, spaces and a little punctuation, so links can't carry other messages. */
+function cleanName(raw: string): string {
+  const s = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
+  return s.length <= 40 && /^\p{L}[\p{L}\p{M} '’&,-]*$/u.test(s) ? s : '';
+}
+/** In a link '-' is a space and '--' a real hyphen. */
 function parseName(raw: string): string {
   let s: string;
   try { s = decodeURIComponent(raw); } catch { return ''; }
-  s = s.normalize('NFC').replace(/--/g, '\u0000').replace(/[-_+]/g, ' ').replace(/\u0000/g, '-').replace(/\s+/g, ' ').trim();
-  return s.length <= 40 && /^\p{L}[\p{L}\p{M} '’&,-]*$/u.test(s) ? s : '';
+  return cleanName(s.replace(/--/g, '\u0000').replace(/[-_+]/g, ' ').replace(/\u0000/g, '-'));
+}
+const inLink = (name: string) => encodeURIComponent(name.replace(/-/g, '--').replace(/ /g, '-')).replace(/'/g, '%27');
+/** The link of a card passed on, /card/#Nikos~Maria: for Nikos, signed by Maria. Null if either is not a name. */
+export function cardLink(to: string, from: string): string | null {
+  const a = cleanName(to), b = cleanName(from);
+  return a && b ? `${location.origin}/card/#${inLink(a)}~${inLink(b)}` : null;
 }
 
 /** Takes the name out of the address bar. Runs on load and when a card link is opened in an already open tab. */
 export function captureCard(): void {
   if (location.hash.startsWith(PREFIX)) {
-    const xmasCard = parseName(location.hash.slice(PREFIX.length));
+    const [to, by = ''] = location.hash.slice(PREFIX.length).replace(/%7E/gi, '~').split('~');
+    const xmasCard: CardFor = { name: parseName(to), from: parseName(by) };
     history.replaceState({ ...history.state, xmasCard }, '', location.pathname + location.search);
   }
-  const c = (history.state as { xmasCard?: unknown } | null)?.xmasCard;
-  card = IN_SEASON && typeof c === 'string' ? c : null;
+  const c = (history.state as { xmasCard?: Partial<CardFor> } | null)?.xmasCard;
+  card = IN_SEASON && typeof c?.name === 'string' ? { name: c.name, from: c.from ?? '' } : null;
   subs.forEach(f => f());
 }
 export function dismissCard(): void {
