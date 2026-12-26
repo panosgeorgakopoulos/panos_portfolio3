@@ -7,7 +7,7 @@ Runs from 1 December 2026 to 6 January 2027 (Athens time), then switches itself 
 - Names stay in the link: they are not stored in the repo, sent to a server, or passed to analytics in the page address.
 
 To remove it: delete `xmas/`, `public/xmas/` and `public/card/`, run `npm run typecheck`, and drop the lines it flags in
-`App.tsx`, `index.tsx`, `Hero`, `LatentField`, `Neural3D`, `Navbar`, `BackToTop` and `Contact`, plus the `card` script in
+`App.tsx`, `index.tsx`, `Hero`, `LatentField`, `Neural3D`, `NeuralCanvas`, `Navbar`, `BackToTop` and `Contact`, plus the `card` script in
 `package.json` and `xmas_off` in `lib/analytics/cookies.ts`.
 
 The card (`globe/`): a snow globe that the recipient shakes. The village was path traced once in Blender, one image per light source

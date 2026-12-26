@@ -40,7 +40,7 @@ const Hero: React.FC = () => {
       <div className="hero-net">
         {waiting ? null : threeD ? (
           <Suspense fallback={null}><Neural3D vertical={narrow} tree={tree} /></Suspense>
-        ) : <NeuralCanvas vertical={narrow} />}
+        ) : <NeuralCanvas vertical={narrow} tree={tree} />}
       </div>
 
       <div className="hero-copy">

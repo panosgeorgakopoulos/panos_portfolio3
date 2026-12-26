@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { buildNet, layout, LAYER_NAMES, NetEdge } from '../lib/net';
+import { BAUBLES, bauble, plantTree, type Tree2D } from '../xmas/tree2d';
 
 const SIGNAL = '#c6f432';
 const INK = '232, 236, 240';
@@ -20,7 +21,7 @@ function curve(ax: number, ay: number, bx: number, by: number, vertical: boolean
   ];
 }
 
-const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
+const NeuralCanvas: React.FC<{ vertical: boolean; tree?: boolean }> = ({ vertical, tree = false }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const [hoverLabel, setHoverLabel] = useState<string | null>(null);
 
@@ -37,6 +38,9 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
     });
 
     let w = 0, h = 0, dpr = 1;
+    let planted: Tree2D | null = null;
+    let order = nodes.map((_, i) => i);
+    const climbs = vertical || tree; // which way the edges bend
     const resize = () => {
       const r = canvas.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -47,6 +51,8 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
         ? { x0: 56, x1: w - 56, y0: 70, y1: h - 50 }
         : { x0: w * 0.08 + 104, x1: w - 150, y0: 150, y1: h - 80 };
       layout(nodes, layerCount, w, h, box, vertical);
+      planted = tree && w > 0 && h > 0 ? plantTree(nodes, w, h, dpr, vertical) : null;
+      if (planted) { const { z } = planted; order = order.sort((a, b) => z[a] - z[b]); } // the nearest is drawn last
     };
     resize();
     // Resizing the canvas clears it; with no animation loop, the still frame has to be redrawn.
@@ -68,7 +74,7 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       const r = canvas.getBoundingClientRect();
       const mx = ev.clientX - r.left, my = ev.clientY - r.top;
       let best = -1, bd = 26 * 26;
-      nodes.forEach((n, i) => { const d = (n.x - mx) ** 2 + (n.y - my) ** 2; if (d < bd) { bd = d; best = i; } });
+      nodes.forEach((n, i) => { const d = (n.x - mx) ** 2 + (n.y - my) ** 2 + (planted && planted.z[i] < 0 ? 200 : 0); if (d < bd) { bd = d; best = i; } });
       if (best !== hovered) {
         hovered = best;
         lit = best >= 0 ? trace(best) : new Set();
@@ -106,7 +112,7 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       const steps = 22;
       for (let i = 1; i <= steps; i++) {
         const t = (i / steps) * upto;
-        const [x, y] = curve(a.x, a.y, b.x, b.y, vertical, t);
+        const [x, y] = curve(a.x, a.y, b.x, b.y, climbs, t);
         ctx.lineTo(x, y);
       }
     };
@@ -115,11 +121,13 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       ctx.clearRect(0, 0, w, h);
       const focus = lit.size > 0;
 
+      if (planted) { ctx.globalAlpha = ease(t / 0.8); ctx.drawImage(planted.picture, 0, 0, w, h); ctx.globalAlpha = 1; }
+
       // Layer headers
       ctx.font = '500 10.5px "JetBrains Mono Variable", ui-monospace, monospace';
       ctx.fillStyle = `rgba(${INK}, ${0.38 * ease((t - 0.1) / 0.6)})`;
       ctx.textAlign = 'center';
-      for (let l = 0; l < layerCount; l++) {
+      for (let l = 0; l < layerCount && !planted; l++) {
         const ln = nodes.filter(n => n.layer === l);
         if (vertical) {
           ctx.textAlign = 'left';
@@ -150,7 +158,7 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
         for (let k = 5; k >= 0; k--) {
           const tt = sg.s - k * 0.025;
           if (tt < 0) continue;
-          const [x, y] = curve(a.x, a.y, b.x, b.y, vertical, tt);
+          const [x, y] = curve(a.x, a.y, b.x, b.y, climbs, tt);
           ctx.fillStyle = SIGNAL;
           ctx.globalAlpha = dim * (k === 0 ? 1 : 0.5 - k * 0.08);
           ctx.beginPath(); ctx.arc(x, y, k === 0 ? 2.3 : 1.6, 0, Math.PI * 2); ctx.fill();
@@ -160,14 +168,15 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
 
       // Nodes
       ctx.textBaseline = 'middle';
-      nodes.forEach((n, i) => {
+      order.forEach(i => {
+        const n = nodes[i];
         const p = ease((t - n.born) / 0.5);
         if (p <= 0) return;
         const flagship = n.id === 'laygrounded';
         const base = n.layer === 0 ? 3.5 : n.layer === 1 ? (flagship ? 9 : 6.5) : n.layer === 2 ? 5 : 8;
-        const r = base * p;
+        const r = (planted ? planted.r[i] : base) * p;
         const on = i === hovered || (focus && [...lit].some(e => edges[e].from === i || edges[e].to === i));
-        const dim = focus && !on ? 0.3 : 1;
+        const dim = (focus && !on ? 0.3 : 1) * (planted && planted.z[i] < 0 && !on ? 0.5 : 1);
 
         if (n.fire > 0.02) {
           ctx.strokeStyle = SIGNAL;
@@ -176,26 +185,34 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
           ctx.beginPath(); ctx.arc(n.x, n.y, r + 4 + (1 - n.fire) * 10, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.globalAlpha = dim;
-        ctx.fillStyle = '#07080a';
-        ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = n.layer === 1 || n.layer === 3 ? 1.6 : 1.2;
-        ctx.strokeStyle = on || n.layer === 3 || flagship ? SIGNAL : `rgba(${INK}, 0.55)`;
-        ctx.stroke();
-        if (n.fire > 0.05 || flagship) {
+        if (planted) bauble(ctx, n.x, n.y, r, on || flagship ? SIGNAL : BAUBLES[n.layer]);
+        else {
+          ctx.fillStyle = '#07080a';
+          ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2); ctx.fill();
+          ctx.lineWidth = n.layer === 1 || n.layer === 3 ? 1.6 : 1.2;
+          ctx.strokeStyle = on || n.layer === 3 || flagship ? SIGNAL : `rgba(${INK}, 0.55)`;
+          ctx.stroke();
+        }
+        if (n.fire > 0.05 || (flagship && !planted)) {
           ctx.fillStyle = SIGNAL;
           ctx.globalAlpha = dim * Math.max(flagship ? 0.9 : 0, n.fire);
           ctx.beginPath(); ctx.arc(n.x, n.y, r * 0.45, 0, Math.PI * 2); ctx.fill();
         }
 
-        // Labels
+        // Labels; on the tree only those in front, and the traced path
+        if (planted && !on && planted.z[i] < 0.15) { ctx.globalAlpha = 1; return; }
         const la = ease((t - n.born - 0.15) / 0.5) * dim;
         ctx.globalAlpha = la;
         const isProject = n.layer === 1;
         ctx.font = isProject || n.layer === 3
           ? `600 ${vertical ? 10 : 13}px "Archivo Variable", system-ui, sans-serif`
           : `500 ${vertical ? 9 : 11}px "JetBrains Mono Variable", ui-monospace, monospace`;
-        ctx.fillStyle = on || n.layer === 3 ? (n.layer === 3 ? SIGNAL : '#fff') : `rgba(${INK}, ${isProject ? 0.92 : 0.6})`;
-        if (vertical) {
+        ctx.fillStyle = on || n.layer === 3 ? (n.layer === 3 ? SIGNAL : '#fff') : `rgba(${INK}, ${isProject || planted ? 0.92 : 0.6})`;
+        if (planted) {
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(7, 8, 10, 0.8)'; ctx.strokeText(n.label, n.x, n.y + r + 9);
+          ctx.fillText(n.label, n.x, n.y + r + 9);
+        } else if (vertical) {
           ctx.textAlign = 'center';
           ctx.fillText(n.label, n.x, n.y + (n.index % 2 ? -r - 10 : r + 11));
         } else if (n.layer === 0) {
@@ -253,7 +270,7 @@ const NeuralCanvas: React.FC<{ vertical: boolean }> = ({ vertical }) => {
       io.disconnect();
       detach();
     };
-  }, [vertical]);
+  }, [vertical, tree]);
 
   return (
     <>
