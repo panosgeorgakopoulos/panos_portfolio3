@@ -29,21 +29,14 @@
 .bot.is-flying > * { animation: takeoff 1.4s cubic-bezier(0.6, 0, 0.8, 0.4) forwards; }
 @keyframes takeoff { 0% { transform: none; } 15% { transform: translateY(8px); } 100% { transform: translateY(-115vh); } }
 
-/* Panos */
-.xmas-me { display: block; transform-origin: 50% 100%; animation: sway 5s ease-in-out infinite; }
-@keyframes sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
-
 /* gift */
-.xmas-corner { position: absolute; right: calc(var(--gutter) + 56px); bottom: 160px; display: flex; align-items: flex-end; gap: 18px; }
-.xmas-corner .xmas-me { width: 150px; }
-.xmas-gift { padding: 0; border: 0; background: none; width: 92px; display: grid; gap: 8px; justify-items: center; font: 600 12.5px var(--mono); color: var(--text); }
-.xmas-gift svg { width: 100%; overflow: visible; display: block; }
-.xmas-gift:hover svg { animation: jiggle 0.5s ease-in-out; }
-.xmas-lid { transform-origin: 90px 46px; transition: transform 0.6s var(--ease); }
-.xmas-gift.is-open .xmas-lid { transform: translate(6px, -16px) rotate(24deg); }
-@keyframes jiggle { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
-.xmas-wish { position: absolute; right: calc(100% + 14px); bottom: 84px; width: 250px; font-size: 15.5px; line-height: 1.45; }
-.xmas-wish.is-open { padding: 14px 16px; border-radius: 12px; background: var(--text); color: #14171c; animation: pop 0.5s var(--ease); }
+.xmas-corner { position: absolute; right: calc(var(--gutter) - 42px); bottom: 148px; }
+.xmas-stage { position: relative; width: 432px; aspect-ratio: 460 / 398; }
+.xmas-stage canvas { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 460 / 376; pointer-events: none; }
+/* the button is the box; the globe rises above it and the lid lands beside it */
+.xmas-gift { position: absolute; left: 50.5%; top: 53%; width: 29.5%; height: 47%; padding: 0; border: 0; background: none; display: flex; align-items: flex-end; justify-content: center; font: 600 12.5px var(--mono); color: var(--text); touch-action: manipulation; }
+.xmas-wish { position: absolute; right: calc(100% - 34px); bottom: 128px; width: 240px; font-size: 15.5px; line-height: 1.45; }
+.xmas-wish.is-open { padding: 14px 16px; border-radius: 12px; background: var(--text); color: #14171c; animation: pop 0.5s var(--ease) 1.15s backwards; }
 .xmas-wish b { display: block; font-size: 18px; }
 @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(0.92); } }
 
@@ -61,14 +54,14 @@
 .xmas-switch[aria-checked='true'] i::after { transform: translateX(12px); background: var(--signal); }
 
 @media (max-width: 1239px) {
-  .xmas-corner { position: relative; right: auto; bottom: auto; margin-top: 30px; width: max-content; }
-  .xmas-corner .xmas-me { width: 130px; }
+  .xmas-corner { position: relative; right: auto; bottom: auto; margin: 10px 0 0 -30px; width: max-content; display: flex; }
   .xmas-wish { right: auto; left: 0; }
-  .xmas-wish.is-open { position: static; width: 170px; order: 3; align-self: center; margin-left: 10px; font-size: 14px; }
-  .contact-foot { margin-top: 30px; }
+  .xmas-wish.is-open { position: static; width: 210px; order: 3; align-self: center; margin-left: 0; font-size: 14px; }
+  .contact-foot { margin-top: 24px; }
 }
 @media (max-width: 560px) {
-  .xmas-corner { width: auto; flex-wrap: wrap; }
-  .xmas-wish.is-open { width: 100%; order: -1; margin: 0 0 10px; }
+  .xmas-corner { width: auto; margin: 6px 0 0; display: block; }
+  .xmas-stage { width: min(432px, calc(100% + 32px)); margin-left: -22px; }
+  .xmas-wish.is-open { width: 100%; margin: 10px 0 0; }
 }
 @media (max-width: 900px) { .xmas-switch span { display: none; } }

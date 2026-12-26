@@ -20,3 +20,7 @@ After the shake he comes back and lands, and the wish is written letter by lette
 the link (copy, or an app) or the picture. Instagram and Messenger take no link from a web page: it is copied and their inbox opens.
 `figure.ts` holds the waving arm. Without WebGL2, `plain.ts` shows a still picture.
 The font in `globe/fonts` is Commissioner (OFL).
+
+The corner in the footer is `Gift.tsx` (input, timing), `scene.ts` (Panos, the snowdrift, the light) and `giftbox.ts` (the present, one number for the
+whole sequence); he is the figure of the snow globe, `public/xmas/globe/figure-*.webp`, and waves with the same `figure.ts`; the globe in it is
+`public/xmas/gift.webp`, a picture of the card's own scene without a name.
