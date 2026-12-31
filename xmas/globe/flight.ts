@@ -111,6 +111,7 @@ function landing({ x, z, half, beside }: Strip) {
 }
 
 export type Flight = ReturnType<typeof createFlight>;
+export const PROGRAMS: [string, string][] = [[S.SLEIGH_VS, S.SLEIGH_FS], [S.DUST_VS, S.DUST_FS], [S.REIN_VS, S.REIN_FS], [S.FULL_VS, S.PANE_FS], [S.SHADE_VS, S.SHADE_FS]];
 export function createFlight(gl: WebGL2RenderingContext, data: ArrayBuffer, prog: (vs: string, fs: string) => Prog, hdr: boolean) {
   const size = new DataView(data).getUint32(0, true), base = 4 + size;
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))) as Record<string, { scale: number; verts: number; tris: number; at: number }>;

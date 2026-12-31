@@ -12,7 +12,8 @@ import { WRITE } from './show';
 import { letters, loadFonts, paintLit, paintMask, penPath } from './words';
 
 export type Words = { name: string; hello: string; message: string; sign: string; greek: boolean; forwarded?: boolean }; // forwarded: signed by someone other than Panos
-export type Options = { onLeave?: () => void; onRest?: () => void; base?: string; link?: (to: string, from: string) => string | null; words?: (name: string, from: string) => Words }; // onRest: the wish is out and the picture is ready
+/** rise: brings the opening rocket to a place on the screen (css px); null: there is none to come */
+export type Options = { rise?: (at: { x: number; y: number } | null) => Promise<void>; onLeave?: () => void; onRest?: () => void; base?: string; link?: (to: string, from: string) => string | null; words?: (name: string, from: string) => Words }; // onRest: the wish is out and the picture is ready
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => {
   const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e;
@@ -303,8 +304,7 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
   on(sheet, 'keydown', (e: KeyboardEvent) => {
     if (e.key === 'Enter' && !e.isComposing && e.target instanceof HTMLInputElement && !e.target.readOnly) { e.preventDefault(); if (e.target === to && !from.value) from.focus(); else e.target.blur(); }
   }, false);
-  // Escape first closes the sheet, then the card
-  root.addEventListener('cancel', (e) => { if (sharing) { e.preventDefault(); e.stopImmediatePropagation(); closeShare(); } }, { capture: true, signal: abort.signal });
+  on(document, 'keydown', (e: KeyboardEvent) => { if (e.key === 'Escape' && sharing) closeShare(); });
   if (window.visualViewport) for (const type of ['resize', 'scroll']) on(window.visualViewport, type, lift_);
 
   // ---------- the wish ----------
@@ -512,7 +512,7 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
     await Promise.race([loadFonts(), new Promise((ok) => later(() => ok(0), 6000))]);
     if (dead) return;
     measure();
-    const opts = { name, greek, still, words: mask, plates: `${base}plates/`, figure: figureAt(base) };
+    const opts = { veiled: !!options.rise, name, greek, still, words: mask, plates: `${base}plates/`, figure: figureAt(base) };
     const plain = () => { card.classList.add('is-plain'); return plainGlobe(canvas, opts, base, () => at!.setting); };
     let made_: Globe;
     if (!hasWebGL2()) made_ = plain();
@@ -537,8 +537,18 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
     globe.on('settled', () => { cancel(settleTimer); reveal(); });
     observer.observe(card);
     measure();
-    card.classList.add('is-ready'); skip.remove();
     const flat = card.classList.contains('is-plain');
+    if (flat) await Promise.race([globe.packed, new Promise((ok) => later(() => ok(0), 4000))]); // its picture, before anyone sees it
+    if (dead) return;
+    skip.remove(); card.classList.add('is-near');
+    if (options.rise && globe.opening && !still && !flat) { // the rocket arrives, bursts, and its light shows what stands in the snow
+      await options.rise(globe.opening.at());
+      if (dead) return;
+      globe.opening.burst(); later(() => card.classList.add('is-lit'), 450);
+      await new Promise((ok) => later(() => ok(0), 2300));
+      if (dead) return;
+    } else void options.rise?.(null);
+    card.classList.add('is-lit', 'is-ready');
     if (still || flat) reveal(true); else arm(9000);
     // the last seconds of the old year, and the moment itself
     const tick = () => { if (dead) return; const left = newYear - Date.now(); if (left > 864e5) return; engrave(); if (left > 0) later(tick, 1000 - ((Date.now() + 5) % 1000)); };

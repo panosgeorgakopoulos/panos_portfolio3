@@ -5,10 +5,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import { startAnalytics } from './lib/analytics';
-import { captureCard } from './xmas/season';
-
-// Before anything can read the address: a card link's name must not reach analytics.
-captureCard();
+import { forwardCard } from './xmas/season';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -20,12 +17,14 @@ if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-mot
   document.documentElement.classList.add('can-reveal');
 }
 
-const root = ReactDOM.createRoot(rootElement);
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
-
-// Consent banner, analytics and Web Vitals load after the first render. No analytics cookie is set before consent.
-startAnalytics('home');
+// An old card link goes on to the card, with nothing of the site on the screen and its name out of reach of analytics.
+if (!forwardCard()) {
+  ReactDOM.createRoot(rootElement).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+  // Consent banner, analytics and Web Vitals load after the first render. No analytics cookie is set before consent.
+  startAnalytics('home');
+}
+window.addEventListener('hashchange', forwardCard);

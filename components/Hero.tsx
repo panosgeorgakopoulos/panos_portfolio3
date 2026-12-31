@@ -3,7 +3,7 @@ import { ArrowDown, Mail } from 'lucide-react';
 import { PROFILE } from '../constants';
 import NeuralCanvas from './NeuralCanvas';
 import { useMedia } from '../lib/hooks';
-import { useCard, useXmas } from '../xmas/season';
+import { useXmas } from '../xmas/season';
 
 const Neural3D = lazy(() => import('./Neural3D'));
 
@@ -33,12 +33,11 @@ const Hero: React.FC = () => {
   const narrow = useMedia('(max-width: 900px)');
   const [threeD] = useState(can3D);
   const tree = useXmas();
-  const waiting = useCard() !== null;
 
   return (
     <header className="hero" id="top">
       <div className="hero-net">
-        {waiting ? null : threeD ? (
+        {threeD ? (
           <Suspense fallback={null}><Neural3D vertical={narrow} tree={tree} /></Suspense>
         ) : <NeuralCanvas vertical={narrow} tree={tree} />}
       </div>

@@ -3,9 +3,9 @@ import * as S from './shaders';
 import { createFlakes, FLAKES, AMBIENT } from './snow';
 import { buildName, NAME_SPREAD, type NameMesh } from './name';
 import { growStar, FLAKE_SIZE } from './star';
-import { createFlight, type Flight, type View } from './flight';
+import { createFlight, PROGRAMS as PRESENTS, type Flight, type View } from './flight';
 import { cheer, handAt, wave, type Pose } from './figure';
-import { createShow, CRYSTAL, PROGRAMME, WRITE, type Sky } from './show';
+import { createShow, CRYSTAL, PROGRAMME, PROGRAMS as FIREWORKS, WRITE, type Sky } from './show';
 import { BEAT, createCount, FIRST, ZERO } from './count';
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -15,7 +15,8 @@ export type Layout = { width: number; height: number; dpr: number; globe: { cx: 
 type Img = string | HTMLImageElement | ImageBitmap | HTMLCanvasElement;
 /** body/arm: same size, registered (url or decoded image). pivot: shoulder as fractions from the top left. */
 export type FigureSource = { body: Img; arm: Img; pivot: [number, number] | { x: number; y: number } };
-export type GlobeOptions = { name: string; greek?: boolean; still?: boolean; words: HTMLCanvasElement; plates: string; figure: FigureSource };
+/** veiled: it starts in the dark and waits for `open()` */
+export type GlobeOptions = { veiled?: boolean; name: string; greek?: boolean; still?: boolean; words: HTMLCanvasElement; plates: string; figure: FigureSource };
 export type GlobeEvent = 'storm' | 'letter' | 'window' | 'star' | 'settled' | 'count' | 'midnight' | 'rocket' | 'boom' | 'crackle' | 'write'; // write: the sky is done, now the wish
 export type Stats = { frameMs: number; cpuMs: number; gpuMs: number; scale: number; width: number; height: number; hdr: boolean; t: number; phase: string };
 export type Globe = {
@@ -23,6 +24,8 @@ export type Globe = {
   shake(dx: number, dy: number): void;
   /** end of the gesture: the light sequence starts (called automatically 500 ms after the last shake if omitted) */
   release(): void;
+  /** where the first rocket should burst (css px), and the burst itself, which lights the scene */
+  opening?: { at(): { x: number; y: number }; burst(): void };
   /** a firework of one's own, at this place on the screen (css px) */
   launch?(x: number, y: number): void;
   /** the great finale, once more: for the real midnight */
@@ -80,10 +83,18 @@ function readMeta(j: any): Meta {
   };
 }
 
+/** One dropped file must not cost the whole scene: a phone can lose its connection for a moment,
+ *  so a file that breaks off is asked for again. */
+async function load(src: string, signal: AbortSignal) {
+  for (let i = 0; ; i++) {
+    try { const r = await fetch(src, { signal }); return r.ok ? await r.blob() : null; }
+    catch (e) { if (i === 3 || signal.aborted) throw e; await new Promise((ok) => setTimeout(ok, i * 400)); }
+  }
+}
 async function bitmap(src: Img, signal: AbortSignal, data = false, premultiply = false): Promise<ImageBitmap | null> {
   try {
     let s: Blob | HTMLImageElement | ImageBitmap | HTMLCanvasElement;
-    if (typeof src === 'string') { const r = await fetch(src, { signal }); if (!r.ok) return null; s = await r.blob(); }
+    if (typeof src === 'string') { const r = await load(src, signal); if (!r) return null; s = r; }
     else { if (src instanceof HTMLImageElement) await src.decode(); s = src; }
     return await createImageBitmap(s, { premultiplyAlpha: premultiply ? 'premultiply' : 'none', colorSpaceConversion: data ? 'none' : 'default' });
   } catch { return null; }
@@ -120,11 +131,44 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   const fig = opts.figure;
   const pivot = Array.isArray(fig.pivot) ? fig.pivot : [fig.pivot.x, fig.pivot.y];
 
+  // ---------------------------------------------------------------- programs
+  // asked for first and in one go, so that the browser prepares them on its own threads while the pictures are on their way
+  type Prog = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
+  function programs() {
+    const hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    const head = S.head(hdr), made = new Map<string, Prog & { check: () => void }>(), parallel = gl.getExtension('KHR_parallel_shader_compile');
+    const prog = (vs: string, fs: string, varyings?: string[]): Prog => {
+      const old = made.get(vs + fs); if (old) return old;
+      const p = gl.createProgram()!, parts = ([[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const).map(([type, src]) => {
+        const s = gl.createShader(type)!; gl.shaderSource(s, head + src); gl.compileShader(s); gl.attachShader(p, s); return s;
+      });
+      if (varyings) gl.transformFeedbackVaryings(p, varyings, gl.INTERLEAVED_ATTRIBS);
+      gl.linkProgram(p);
+      const cache = new Map<string, WebGLUniformLocation | null>();
+      const q = { p, u: (n: string) => { if (!cache.has(n)) cache.set(n, gl.getUniformLocation(p, n)); return cache.get(n)!; },
+        check: () => { if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error([gl.getProgramInfoLog(p), ...parts.map((s) => gl.getShaderInfoLog(s))].join('\n') + fs.slice(0, 200)); } };
+      made.set(vs + fs, q); return q;
+    };
+    const P = {
+      comp: prog(S.FULL_VS, S.COMPOSITE), name: prog(S.NAME_VS, S.NAME_FS), drift: prog(S.DRIFT_VS, S.DRIFT_FS),
+      fig: prog(S.SPRITE_VS, S.FIGURE_FS), flake: prog(S.FLAKE_VS, S.FLAKE_FS), glow: prog(S.FLAKE_VS, S.GLOW_FS),
+      pts: prog(S.POINT_VS, S.POINT_FS), sim: prog(S.SIM_VS, S.SIM_FS, ['vPos', 'vVel']), snow: prog(S.SNOW_VS, S.SNOW_FS),
+      blit: prog(S.FULL_VS, S.BLIT_FS), down: prog(S.FULL_VS, S.DOWN_FS), up: prog(S.FULL_VS, S.UP_FS), final: prog(S.FULL_VS, S.FINAL), out: prog(S.OUT_VS, S.OUT_FS),
+    };
+    for (const [vs, fs] of [...FIREWORKS, ...PRESENTS]) prog(vs, fs);
+    const ready = async () => {
+      for (const q of made.values()) for (let i = 0; parallel && i < 400 && !gl.isContextLost() && !gl.getProgramParameter(q.p, parallel.COMPLETION_STATUS_KHR); i++) await new Promise((ok) => setTimeout(ok, 15));
+      for (const q of made.values()) q.check();
+    };
+    return { hdr, prog, P, ready };
+  }
+  let kit = programs();
+
   // ---------------------------------------------------------------- assets
   // a stalled connection must not leave a blank screen: whatever is missing after 20 s counts as lost
   const wait = new AbortController(), limit = setTimeout(() => wait.abort(), 20000), { signal } = wait;
   const [json, plates, extra, body, arm, name, past, star] = await Promise.all([
-    fetch(base + 'plates.json', { signal }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    load(base + 'plates.json', signal).then(async (r) => (r ? JSON.parse(await r.text()) : {})).catch(() => ({})),
     Promise.all(PLATES.map((p) => bitmap(base + p + '.webp', signal, p === 'core_depth'))),
     Promise.all(EXTRA.map((p) => bitmap(base + p + '.webp', signal, true))),
     bitmap(fig.body, signal, false, true), bitmap(fig.arm, signal, false, true),
@@ -142,32 +186,10 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   const figAspect = body ? body.width / body.height : .63;
 
   // ---------------------------------------------------------------- GL resources (rebuilt after context loss)
-  type Prog = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
   let R: ReturnType<typeof initGL>;
 
   function initGL() {
-    const hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-    const head = S.head(hdr);
-    const prog = (vs: string, fs: string, varyings?: string[]): Prog => {
-      const p = gl.createProgram()!;
-      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-        const s = gl.createShader(type)!;
-        gl.shaderSource(s, head + src); gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) + '\n' + src.slice(0, 200));
-        gl.attachShader(p, s);
-      }
-      if (varyings) gl.transformFeedbackVaryings(p, varyings, gl.INTERLEAVED_ATTRIBS);
-      gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
-      const cache = new Map<string, WebGLUniformLocation | null>();
-      return { p, u: (n) => { if (!cache.has(n)) cache.set(n, gl.getUniformLocation(p, n)); return cache.get(n)!; } };
-    };
-    const P = {
-      comp: prog(S.FULL_VS, S.COMPOSITE), name: prog(S.NAME_VS, S.NAME_FS), drift: prog(S.DRIFT_VS, S.DRIFT_FS),
-      fig: prog(S.SPRITE_VS, S.FIGURE_FS), flake: prog(S.FLAKE_VS, S.FLAKE_FS), glow: prog(S.FLAKE_VS, S.GLOW_FS),
-      pts: prog(S.POINT_VS, S.POINT_FS), sim: prog(S.SIM_VS, S.SIM_FS, ['vPos', 'vVel']), snow: prog(S.SNOW_VS, S.SNOW_FS),
-      blit: prog(S.FULL_VS, S.BLIT_FS), down: prog(S.FULL_VS, S.DOWN_FS), up: prog(S.FULL_VS, S.UP_FS), final: prog(S.FULL_VS, S.FINAL), out: prog(S.OUT_VS, S.OUT_FS),
-    };
+    const { hdr, prog, P } = kit;
     const tex = (src: TexImageSource | ImageData | null, o: { internal?: number; mip?: boolean; nearest?: boolean; raw?: [Uint8Array, number] } = {}) => {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -258,6 +280,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   // ---------------------------------------------------------------- state
   let L: Layout = { width: canvas.clientWidth || 390, height: canvas.clientHeight || 844, dpr: devicePixelRatio || 1, globe: { cx: 195, cy: 340, r: 170 }, text: { x: 20, y: 560, w: 350, h: 220 } };
   const calmly = matchMedia('(prefers-reduced-motion: reduce)');
+  let opened = opts.veiled && !opts.still ? Infinity : -99, dawn = opened > 0 ? .045 : 1, early = 0; // the moment of the opening burst; how far the moon is out; how far the view is still tilted for it
   let posing = false;                  // for the saved picture: the show held still
   let words = opts.words, ink = false, any = false, wrote = 0, inkAmt = 0;
   const work = document.createElement('canvas');
@@ -344,7 +367,9 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       lead = { ...nib };
     }
     if (phase === 'settled' && held === null && !opts.still && !calmly.matches && T > 21 && wrote > 900 && clock > idle && R.show.free) { if (idle) R.show.launch(clock, null); idle = clock + 5 + 5 * Math.abs(Math.sin(clock * 12.9)); }
-    tilt = tilting ? smooth(-1.4, .7, T) * (1 - smooth(WRITE - 1.0, WRITE + .7, T)) : 0;
+    if (dawn < 1) { const o = clock - opened; dawn = Math.max(dawn, o > 0 ? .045 + .955 * smooth(.35, 2.9, o) : 0, phase === 'dark' ? 0 : Math.min(1, dawn + dt * 1.4)); }
+    early = L.text.x > L.globe.cx || calmly.matches ? 0 : opened === Infinity ? 1 : 1 - smooth(1.5, 3.7, clock - opened);
+    tilt = Math.max(early, tilting ? smooth(-1.4, .7, T) * (1 - smooth(WRITE - 1.0, WRITE + .7, T)) : 0);
     const px = Math.round(tilt * L.height * .165 * 2) / 2; if (px !== told) { told = px; tilted?.(px); }
     if (phase === 'sequence' || (phase === 'settled' && held === null && !done.settled && !opts.still)) {
       while (done.count < 5 && t > FIRST + done.count * BEAT) emit('count', done.count++);
@@ -379,7 +404,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   const crew = () => { if (sack && !flight) try { flight = createFlight(gl, sack, R.prog, R.hdr); flight.start(true); flight.fired = (i) => (posing ? -1 : R.show.fired(i, since(), clock)); } catch (e) { console.warn(e); sack = null; } };
   const view = (W: number, H: number, k: number): View => {
     const { cx, r } = L.globe, beside = L.text.x > cx;
-    return { W, H, k, proj, exposure: meta.exposure, warm: .5 * inkAmt * lit.tree, left: cx / r, right: beside ? (L.text.x - cx) / r : (L.width - cx) / r };
+    return { W, H, k, proj, exposure: meta.exposure * (posing ? 1 : Math.min(1, dawn * .9 + .25 * (R.show.total[0] + R.show.total[1]))), warm: .5 * inkAmt * lit.tree, left: cx / r, right: beside ? (L.text.x - cx) / r : (L.width - cx) / r };
   };
 
   const where = (p: V3) => { const qy = p[1] - EYE_Y, qz = p[2] - 7.2, d = qy * FY + qz * FZ; return { x: p[0] / d, y: (qy * UPY + qz * UPZ) / d }; };
@@ -404,7 +429,8 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   function use(p: Prog) { gl.useProgram(p.p); gl.uniform4f(p.u('uProj'), ...proj); }
   function lights(p: Prog) {
     v3(p, 'uMoonDir', -.753, .622, .215); const f = R.show.total;
-    v3(p, 'uMoon', .17 + f[0] * .26, .24 + f[1] * .26, .40 + f[2] * .26); v3(p, 'uAmb', .030 + f[0] * .07, .050 + f[1] * .07, .100 + f[2] * .07);
+    const d = posing ? 1 : dawn;
+    v3(p, 'uMoon', .17 * d + f[0] * .26, .24 * d + f[1] * .26, .40 * d + f[2] * .26); v3(p, 'uAmb', .030 * d + f[0] * .07, .050 * d + f[1] * .07, .100 * d + f[2] * .07);
     gl.uniform3fv(p.u('uTreePos'), meta.star);
     const tl = lit.tree * lit.run;
     v3(p, 'uTreeCol', .34 * tl, .24 * tl, .13 * tl);
@@ -446,7 +472,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     show.light(heavens, T, clock, frozen, frozen ? 0 : flash());
     const lamps = (p: Prog) => { gl.uniform2fv(p.u('uLampAt'), show.lampAt); gl.uniform3fv(p.u('uLampCol'), show.lampCol); };
     const flick = (i: number) => 1 + .035 * Math.sin(clock * (7 + i) + i * 2.1) * Math.sin(clock * (3.3 + i * .7));
-    const moonUp = 1;
+    const day = posing ? 1 : dawn;
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, tg.scene.f);
     gl.viewport(0, 0, W, H);
@@ -461,10 +487,10 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     names.forEach((n, i) => bind(c, n, i, R.plateTex[i]));
     const sc = meta.scale, tr = lit.tree * (1 + .025 * Math.sin(clock * 2.3) * Math.sin(clock * 5.1));
     const scl = (n: string, v: number) => v3(c, n, v, v, v);
-    scl('uSM', sc.core_moon * moonUp); scl('uSMw', sc.wide_moon * moonUp);
+    scl('uSM', sc.core_moon); scl('uSMw', sc.wide_moon);
     scl('uST', sc.core_tree * tr); scl('uSTw', sc.wide_tree * tr);
     scl('uSN', sc.core_name * lit.name * 1.4); scl('uSNw', sc.wide_name * lit.name * 1.4);
-    gl.uniform2f(c.u('uFront'), ...front());
+    gl.uniform2f(c.u('uFront'), ...front()); gl.uniform1f(c.u('uDawn'), day);
     const sw = new Float32Array(18);
     let allWin = 0;
     for (let i = 0; i < 6; i++) {
@@ -496,7 +522,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       use(P.fig); lights(P.fig);
       // the picture is cut at the knees; the drift hides him from the waist (74% down) on
       const fm = meta.figure, h = fm.height / .72, w = h * figAspect, top = fm.driftTop + fm.height;
-      const key = .12 + .5 * Math.max(lit.tree, lit.name * .7);
+      const key = .12 * day + .5 * Math.max(lit.tree, lit.name * .7);
       v3(P.fig, 'uKey', key * 1.0, key * .72, key * .48);
       gl.uniform1f(P.fig.u('uShow'), lit.fig);
       const bent = pose();
@@ -523,14 +549,14 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       const mounds = (v: { v: WebGLVertexArrayObject; n: number }) => {
         use(P.drift); lights(P.drift);
-        gl.uniform1f(P.drift.u('uShow'), here); gl.uniform1f(P.drift.u('uNameGlow'), old ? .10 : lit.name);
+        gl.uniform1f(P.drift.u('uShow'), here); gl.uniform1f(P.drift.u('uNameGlow'), old ? .10 * day : lit.name);
         gl.depthMask(false);
         gl.bindVertexArray(v.v); gl.drawArrays(gl.TRIANGLES, 0, v.n);
         gl.depthMask(true);
       };
       const letters = () => {
         use(P.name); lights(P.name);
-        for (let i = 0; i < 40; i++) { letterU[i * 4] = old ? here : lit.here[i]; letterU[i * 4 + 1] = old ? .20 + .035 * Math.sin(clock * (1.1 + i * .3) + i * 2) : lit.letter[i] * flick(i % 6); }
+        for (let i = 0; i < 40; i++) { letterU[i * 4] = old ? here : lit.here[i]; letterU[i * 4 + 1] = old ? day * (.20 + .035 * Math.sin(clock * (1.1 + i * .3) + i * 2)) : lit.letter[i] * flick(i % 6); }
         gl.uniform4fv(P.name.u('uLetter'), letterU);
         bind(P.name, 'uAtlas', 0, sign.atlas);
         gl.uniform1f(P.name.u('uSpread'), NAME_SPREAD);
@@ -559,7 +585,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     gl.uniform2f(P.pts.u('uFront'), ...front());
     gl.uniform1f(P.pts.u('uT'), clock); gl.uniform1f(P.pts.u('uPx'), C * H * .5);
     gl.uniform1f(P.pts.u('uMode'), 1); gl.uniform1f(P.pts.u('uAlpha'), 1 - haze);
-    const sm = .035 + .05 * allWin;
+    const sm = .035 * day + .05 * allWin;
     v3(P.pts, 'uTint', sm * 1.5 + allWin * .03, sm * 1.9, sm * 2.9);
     gl.bindVertexArray(R.smoke.v); gl.drawArrays(gl.POINTS, 0, R.smoke.n);
     if (lit.tree > .01) {
@@ -573,7 +599,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     use(P.snow); lights(P.snow);
     gl.uniform1f(P.snow.u('uPx'), C * H * .5); gl.uniform1f(P.snow.u('uThin'), thin);
     gl.uniform1f(P.snow.u('uAmbient'), AMBIENT); gl.uniform2f(P.snow.u('uView'), W, H);
-    gl.uniform1f(P.snow.u('uDim'), dim()); gl.uniform1f(P.snow.u('uGold'), phase === 'sequence' ? smooth(.2, 1.4, t) * (1 - smooth(ZERO + .4, ZERO + 2.6, t)) : 0); gl.uniform1f(P.snow.u('uClearY'), clearY());
+    gl.uniform1f(P.snow.u('uDim'), dim() * (.12 + .88 * day)); gl.uniform1f(P.snow.u('uGold'), phase === 'sequence' ? smooth(.2, 1.4, t) * (1 - smooth(ZERO + .4, ZERO + 2.6, t)) : 0); gl.uniform1f(P.snow.u('uClearY'), clearY());
     R.flakes.draw(Math.round(FLAKES * (quality < .7 ? .6 : 1)));
 
     if (phase === 'sequence') R.numbers.draw(t, clock, proj, C * H * .5);
@@ -649,7 +675,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     gl.uniform4f(f.u('uText'), L.text.x, L.text.y, L.text.w, L.text.h);
     gl.uniform1f(f.u('uT'), clock % 100); gl.uniform1f(f.u('uHaze'), haze); gl.uniform1f(f.u('uInk'), inkAmt); gl.uniform1f(f.u('uWrite'), posing ? 999 : wrote);
     gl.uniform1f(f.u('uClearY'), clearY()); gl.uniform1f(f.u('uWarm'), .40 + .20 * lit.tree + .14 * allWin);
-    gl.uniform1f(f.u('uExposure'), meta.exposure); gl.uniform1f(f.u('uSwirl'), swirl);
+    gl.uniform1f(f.u('uDawn'), day); gl.uniform1f(f.u('uExposure'), meta.exposure); gl.uniform1f(f.u('uSwirl'), swirl);
     lamps(f);
     const gold = phase === 'sequence' ? smooth(.3, 1.4, t) * .5 : 0, fl = show.total;
     v3(f, 'uHazeCol', .17 + .09 * allWin - .05 * gold + fl[0] * .10, .23 + .05 * allWin - .12 * gold + fl[1] * .10, .36 - .25 * gold + fl[2] * .10);
@@ -666,7 +692,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const o = P.out;
     gl.useProgram(o.p);
-    gl.uniform2f(o.u('uView'), W, H); gl.uniform1f(o.u('uT'), clock); gl.uniform1f(o.u('uPx'), k);
+    gl.uniform2f(o.u('uView'), W, H); gl.uniform1f(o.u('uT'), clock); gl.uniform1f(o.u('uPx'), k); gl.uniform1f(o.u('uDawn'), day);
     v3(o, 'uBall', cx * k, H - cy * k, r * k);
     gl.drawArrays(gl.POINTS, 0, Math.round(clamp(cssW * cssH / 2400, 90, 320)));
   }
@@ -690,6 +716,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   }
 
   // ---------------------------------------------------------------- loop, resolution, visibility
+  await kit.ready();
   R = initGL();
   uploadWords();
   if (opts.still) { snap(); inkAmt = ink ? 1 : 0; }
@@ -730,7 +757,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     if (slow > 1200 && quality > .55) { quality = Math.max(.55, quality * .85); slow = 0; }
     if (fast > 6000 && quality < 1) { quality = Math.min(1, quality * 1.1); fast = 0; }
     carry += Math.min(gap, 66) / 1000;
-    const calm = (phase === 'dark' || phase === 'settled') && E === 0 && !nib && (!!opts.still || !R.show.busy(since(), clock));
+    const calm = (phase === 'dark' || phase === 'settled') && E === 0 && !nib && dawn >= 1 && early === 0 && (!!opts.still || !R.show.busy(since(), clock));
     odd = !odd;
     if (calm && odd) return;                         // thirty frames a second are plenty for quiet snow
     const dt = Math.min(carry, .1); carry = 0;       // slow devices drop frames, not time
@@ -742,7 +769,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
   const onVisibility = () => (document.hidden ? stop() : run());
   const onLost = (e: Event) => { e.preventDefault(); lost = true; stop(); };
-  const onRestored = () => { lost = false; queries.length = 0; sized = ''; R = initGL(); uploadWords(); if (flight) { flight = null; crew(); } run(); };
+  const onRestored = () => { lost = false; queries.length = 0; sized = ''; kit = programs(); R = initGL(); uploadWords(); if (flight) { flight = null; crew(); } run(); };
   document.addEventListener('visibilitychange', onVisibility);
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
@@ -774,6 +801,17 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       if (lost) return;
       const { cx, cy, r } = L.globe, q = CT.r / r;
       R.show.launch(clock, [CT.x + (x - cx) * q, Math.max(.10, CT.y - (y - cy) * q)], true);
+    },
+    opening: {
+      at() { // over the glass where there is sky above it, else in the open sky beside it
+        const { cx, cy, r } = L.globe, top = cy - r + (L.text.x > cx ? 0 : L.height * .165);
+        return top > 70 ? { x: cx, y: Math.max(46, top * .56) } : { x: (cx + r + L.width) / 2, y: L.height * .24 };
+      },
+      burst() {
+        if (opened !== Infinity) return;
+        opened = clock; const { x, y } = this.at(), { cx, cy, r } = L.globe, q = CT.r / r;
+        R.show.opening(clock, [CT.x + (x - cx) * q, CT.y - (y - cy - tilt * L.height * .165) * q], x > cx); // beside the globe there is hardly any sky over the trees
+      },
     },
     finale() { if (lost || opts.still) return; again = clock; R.show.finale(clock); emit('midnight'); },
     pen(at) { if (at && !nib) lead = { ...at }; nib = at; },

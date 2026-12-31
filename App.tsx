@@ -9,10 +9,10 @@ import RecordSection from './components/RecordSection';
 import Contact from './components/Contact';
 import BackToTop from './components/BackToTop';
 import { PROJECTS } from './constants';
-import { IN_SEASON, dismissCard } from './xmas/season';
+import { IN_SEASON } from './xmas/season';
 
 // Decoration only: if it fails to load, the site carries on without it.
-const Xmas = lazy(() => import('./xmas/Xmas').catch(() => { dismissCard(); return { default: () => null }; }));
+const Xmas = lazy(() => import('./xmas/Xmas').catch(() => ({ default: () => null })));
 
 const App: React.FC = () => (
   <>

@@ -64,6 +64,7 @@ uniform vec3 uDepth;      // near, far, 1 if the plate stores euclidean distance
 uniform vec2 uFront;      // world height the tree's light has run down to, strength of the warm pulse there
 uniform sampler2D uNorm, uSky;                     // which way each surface faces; where the sky is open
 uniform float uFire; uniform vec2 uLampAt[4]; uniform vec3 uLampCol[4];   // fireworks: view angle and light
+uniform float uDawn;      // how far the moon has come out, 0..1
 out vec4 o;
 const float ZN = 3., ZF = 12.;
 vec2 puv(vec2 t, float h){ return vec2(t.x/h + 1., 1. - t.y/h)*.5; }
@@ -75,7 +76,7 @@ void main(){
   vec3 col = vec3(0.);
   if (core < 1.) {
     vec2 w = clamp(wu, .002, .998);
-    col = textureLod(uWM,w,0.).rgb*uSMw + textureLod(uWT,w,0.).rgb*uSTw + textureLod(uWW,w,0.).rgb*uSWw + textureLod(uWN,w,0.).rgb*uSNw;
+    col = textureLod(uWM,w,0.).rgb*uSMw*uDawn + textureLod(uWT,w,0.).rgb*uSTw + textureLod(uWW,w,0.).rgb*uSWw + textureLod(uWN,w,0.).rgb*uSNw;
   }
   float depth = 1., high = 0., foot = 0.;                             // foot: the plinth, for the warm light to leave out
   if (core > 0.) {
@@ -88,7 +89,7 @@ void main(){
     float run = smoothstep(uFront.x - .07, uFront.x + .07, yw);
     float pulse = exp(-pow(abs((yw - uFront.x)/.085), 2.))*uFront.y;
     vec3 tree = textureLod(uCT,cu,0.).rgb*uST;
-    vec3 c = textureLod(uCM,cu,0.).rgb*uSM + tree*(run + pulse*1.8) + tree.r*pulse*vec3(.5,.2,.04) + textureLod(uCN,cu,0.).rgb*uSN
+    vec3 c = textureLod(uCM,cu,0.).rgb*uSM*uDawn + tree*(run + pulse*1.8) + tree.r*pulse*vec3(.5,.2,.04) + textureLod(uCN,cu,0.).rgb*uSN
       + a.r*uSW[0] + a.g*uSW[1] + a.b*uSW[2] + b.r*uSW[3] + b.g*uSW[4] + b.b*uSW[5];
     col = mix(col, c, core);
     if (k < .9988 && edge < .999) {
@@ -443,7 +444,7 @@ void main(){
 export const FINAL = CAM + SCREEN + NOISE + `
 uniform sampler2D uScene, uBloom, uMask;
 uniform vec4 uText;        // x, y, w, h css px
-uniform float uT, uHaze, uInk, uExposure, uSwirl, uClearY, uWarm, uWrite;
+uniform float uT, uHaze, uInk, uExposure, uSwirl, uClearY, uWarm, uWrite, uDawn;
 uniform vec3 uHazeCol, uRefl[3];   // light of tree, windows, name
 uniform vec2 uLampAt[4]; uniform vec3 uLampCol[4];
 in vec2 vUv; out vec4 o;
@@ -516,6 +517,7 @@ void main(){
     g += uRefl[0]*glint(q, vec2(.76,.18), vec2(.11,.24), .25)*.035;
     g += uRefl[1]*glint(q, vec2(-.78,-.22), vec2(.1,.2), -.3)*.035;
     g += uRefl[2]*glint(q, vec2(.63,-.62), vec2(.13,.02), .8)*.05;
+    g *= uDawn;
     // the fireworks run along the rim and lie, small and upside down, in the lower half of the ball
     for (int i = 0; i < 4; i++) {
       vec2 d = (uLampAt[i] - uCentre.xy)/uCentre.z, u = d/max(length(d), .3);
@@ -532,7 +534,7 @@ void main(){
     if (disc > 0.) {
       vec3 h = EYE + dir*(-b - sqrt(disc));
       float lip = exp(-pow(abs((h.y + .728)/.008), 2.));
-      col += vec3(.10,.14,.22)*lip*(.4 + .6*smoothstep(.2,.9,abs(h.x)));
+      col += uDawn*vec3(.10,.14,.22)*lip*(.4 + .6*smoothstep(.2,.9,abs(h.x)));
     }
   }
   // the lit tree and windows throw a warm pool on the snow where the words are: light, on the ground only
@@ -601,7 +603,7 @@ void main(){
 
 // quiet snow outside the glass, drawn over the finished picture
 export const OUT_VS = `
-uniform vec2 uView; uniform float uT, uPx; uniform vec3 uBall;   // centre and radius, buffer px
+uniform vec2 uView; uniform float uT, uPx, uDawn; uniform vec3 uBall;   // centre and radius, buffer px
 out float vA; out float vSoft;
 float h(float n){ return fract(sin(n)*43758.5453); }
 void main(){
@@ -613,7 +615,7 @@ void main(){
   gl_Position = vec4(p/uView*2.-1., 0., 1.);
   gl_PointSize = (1.3 + 5.5*depth)*uPx;
   float over = smoothstep(uBall.z*.96, uBall.z*1.04, length(p - uBall.xy));
-  vA = (.10 + .30*(1.-depth))*mix(.12, 1., over)*smoothstep(0.,.05,y)*smoothstep(1.,.86,y);
+  vA = uDawn*(.10 + .30*(1.-depth))*mix(.12, 1., over)*smoothstep(0.,.05,y)*smoothstep(1.,.86,y);
   vSoft = depth;
 }`;
 export const OUT_FS = `

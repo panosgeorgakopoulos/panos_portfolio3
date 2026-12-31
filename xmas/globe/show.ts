@@ -7,7 +7,7 @@ type P2 = [number, number];
 type Prog = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
 type Kind = 'peony' | 'mum' | 'willow' | 'palm' | 'ring' | 'crackle' | 'crystal' | 'year';
 /** at: the moment it bursts. x -1..1 across the screen, y 0..1 from the treetops to the upper edge. from: a present, or the forest */
-export type Shell = { at: number; kind: Kind; x: number; y: number; s: number; a: V; b: V; from?: number; rise?: number; seed?: number; tan?: P2; quiet?: boolean; far?: boolean }; // quiet, far: seen, hardly heard, and no light on the snow
+export type Shell = { at: number; kind: Kind; x: number; y: number; s: number; a: V; b: V; from?: number; rise?: number; seed?: number; tan?: P2; quiet?: boolean; far?: boolean; power?: number; front?: boolean }; // quiet, far: seen, hardly heard, and no light on the snow; front: before the trees, not behind them
 export type Sky = { W: number; H: number; k: number; proj: number[]; globe: { cx: number; cy: number; r: number }; centre: { x: number; y: number; r: number }; width: number; height: number };
 export type Bang = (event: 'rocket' | 'boom' | 'crackle', strength: number) => void;
 
@@ -111,6 +111,7 @@ function crystalPoints(star: Uint8Array | null, size: number): P2[] {
   return out;
 }
 
+export const PROGRAMS: [string, string][] = [[S.BURST_VS, S.BURST_FS], [S.HEAD_VS, S.HEAD_FS], [S.ROCKET_VS, S.HEAD_FS], [S.SMOKE_VS, S.SMOKE_FS], [S.EMBER_VS, S.EMBER_FS], [S.COUNT_VS, S.COUNT_FS]];
 export type Show = ReturnType<typeof createShow>;
 export function createShow(gl: WebGL2RenderingContext, prog: (vs: string, fs: string) => Prog, star: Uint8Array | null, starSize: number, sky: WebGLTexture) {
   const P = { burst: prog(S.BURST_VS, S.BURST_FS), head: prog(S.HEAD_VS, S.HEAD_FS), rocket: prog(S.ROCKET_VS, S.HEAD_FS), smoke: prog(S.SMOKE_VS, S.SMOKE_FS), ember: prog(S.EMBER_VS, S.EMBER_FS) };
@@ -181,7 +182,7 @@ export function createShow(gl: WebGL2RenderingContext, prog: (vs: string, fs: st
   const brightness = (s: Shell, age: number) => {
     if (age < 0) return 0;
     const { life, lit } = KINDS[s.kind], up = Math.min(1, age / .07), long = s.kind === 'willow' || s.kind === 'year' || s.kind === 'crystal' ? .34 : .16;
-    return up * lit * Math.min(1.1, s.s + .15) * (s.far ? .10 : s.quiet ? .45 : 1) * (Math.exp(-age * 3.4) + long * Math.max(0, 1 - age / life) ** 1.4);
+    return (s.power ?? 1) * up * lit * Math.min(1.1, s.s + .15) * (s.far ? .10 : s.quiet ? .45 : 1) * (Math.exp(-age * 3.4) + long * Math.max(0, 1 - age / life) ** 1.4);
   };
   function light(list: { shell: Shell; age: number }[], a: Area | null, flash: number) {
     lampAt.fill(0); lampCol.fill(0); total.fill(0);
@@ -215,6 +216,11 @@ export function createShow(gl: WebGL2RenderingContext, prog: (vs: string, fs: st
       const kind = kinds[Math.floor(dice() * kinds.length)], rise = own ? .62 : .95;
       if (live.length > 9) live.shift();
       live.push({ born: clock + rise, shell: { at: 0, kind, x: dice() * 1.7 - .85, y: .3 + dice() * .5, s: own ? .62 + dice() * .22 : .40 + dice() * .16, a: pick[0], b: pick[1], rise, seed: dice() * 50, tan: tan ?? undefined, quiet: !own } });
+    },
+    /** the first one, which lights the scene when the card opens: the rocket has already climbed to `tan` */
+    opening(clock: number, tan: P2, front: boolean) {
+      live.push({ born: clock, shell: { at: 0, kind: 'mum', x: 0, y: 0, s: 1.05, a: WARM, b: GOLD, rise: 0, seed: 3, tan, power: 1.7, front } },
+        { born: clock + .06, shell: { at: 0, kind: 'willow', x: 0, y: 0, s: 1.15, a: GOLD, b: AMBER, rise: 0, seed: 8, tan, power: .8, front } });
     },
     /** the great one, for the real midnight */
     finale(clock: number) {
@@ -278,7 +284,7 @@ export function createShow(gl: WebGL2RenderingContext, prog: (vs: string, fs: st
       for (const { shell, age } of list) {
         const K = KINDS[shell.kind], c = middle(shell, a), R = reach(shell, a), seed = shell.seed ?? shell.at;
         const rise = shell.rise ?? .9;
-        if (age < .45 && !still) {                                  // on its way up, and its trail
+        if (age < .45 && !still && rise > 0) {                                  // on its way up, and its trail
           const gift = shell.from !== undefined ? gifts[shell.from] : null, from: P2 = gift ?? [c[0] * .72, a.low - .02];
           screen(P.rocket, o, !gift); if (gift) gl.disable(gl.DEPTH_TEST);
           gl.uniform4f(P.rocket.u('uPath'), from[0], from[1], c[0], c[1]); gl.uniform4f(P.rocket.u('uTime'), age + rise, rise, seed, px);
@@ -289,7 +295,7 @@ export function createShow(gl: WebGL2RenderingContext, prog: (vs: string, fs: st
         if (age < 0 || age > K.life) continue;
         const set = sets[shell.kind], n = shell.kind === 'year' || shell.kind === 'crystal' ? set.n : Math.round(set.n * fine * (shell.far ? .42 : 1));
         for (const p of [P.burst, P.head]) {
-          screen(p, o, true);
+          screen(p, o, !shell.front);
           gl.uniform4f(p.u('uAt'), c[0], c[1], R, age); gl.uniform4f(p.u('uMove'), K.k, K.g * R * 1.6 + K.g * .012, K.life, K.tail);
           gl.uniform3f(p.u('uA'), ...shell.a); gl.uniform3f(p.u('uB'), ...shell.b);
           gl.uniform4f(p.u('uLook'), K.w * Math.max(.75, Math.min(1.6, o.k * .72 + R * px / 420)) * (shell.far ? .72 : 1), K.hot * (shell.quiet ? .7 : shell.far ? .8 : 1), px, K.seg);

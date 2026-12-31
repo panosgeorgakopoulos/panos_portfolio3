@@ -2,13 +2,13 @@
 @font-face { font-family: 'Commissioner Card'; font-weight: 100 900; font-display: swap; src: url(./fonts/commissioner-latin-ext-flar-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+1E00-1EFF; }
 @font-face { font-family: 'Commissioner Card'; font-weight: 100 900; font-display: swap; src: url(./fonts/commissioner-greek-flar-normal.woff2) format('woff2'); unicode-range: U+0370-03FF, U+1F00-1FFF; }
 
-.globe-card { position: fixed; inset: 0; overflow: hidden; background: #050a17; color: #fbf6ee; overscroll-behavior: none;
+.globe-card { position: fixed; inset: 0; overflow: hidden; background: #030714; color: #fbf6ee; overscroll-behavior: none;
   font-family: 'Commissioner Card', sans-serif; font-variation-settings: 'FLAR' 100; -webkit-font-smoothing: antialiased;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
 .globe-card:active { cursor: grabbing; }
 .globe-card *, .globe-card *::before, .globe-card *::after { box-sizing: border-box; margin: 0; padding: 0; }
-.gc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.6s ease; }
-.is-ready .gc-canvas { opacity: 1; }
+.gc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .45s ease; }
+.is-near .gc-canvas { opacity: 1; }
 .gc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .globe-card .gc-safe { position: absolute; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .globe-card button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -19,7 +19,7 @@
 
 .gc-plate { position: absolute; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
 .gc-plate[hidden] { display: none; }
-.is-ready .gc-plate { opacity: 1; }
+.is-lit .gc-plate { opacity: 1; }
 .gc-hint { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; font-size: clamp(16px, 4.4vw, 19px); font-weight: 560; letter-spacing: .02em; color: #fbf6ee; text-shadow: 0 1px 2px #040a1c, 0 0 14px #040a1c; opacity: 0; transition: opacity .5s; }
 .gc-swipe { display: block; overflow: visible; filter: drop-shadow(0 1px 3px #040a1c); }
 .is-ready .gc-hint { opacity: .95; transition: opacity 1.4s .9s; }
@@ -87,6 +87,7 @@
 .globe-card .gc-mute { position: absolute; top: calc(env(safe-area-inset-top) + 6px); right: calc(env(safe-area-inset-right) + 6px); width: 44px; height: 44px; display: grid; place-items: center; color: rgba(251, 246, 238, .78); filter: drop-shadow(0 1px 3px #040a1c); }
 .globe-card .gc-link:focus-visible, .globe-card .gc-mute:focus-visible { outline: 2px solid #ffdf9a; outline-offset: 2px; border-radius: 6px; }
 .is-plain .gc-mute { display: none; }
+.globe-card .gc-mute { transition: opacity .8s; } .globe-card:not(.is-lit) .gc-mute { opacity: 0; }
 .is-plain .gc-canvas { transition: none; }
 
 @media (max-height: 500px) { .globe-card .gc-link { min-height: 40px; } }

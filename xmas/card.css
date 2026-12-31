@@ -1,6 +1,0 @@
-/* The layer the card opens on. The card itself is styled in globe/style.css. */
-.xc { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; overflow: clip; background: #050a17; transition: opacity 0.5s; }
-.xc:focus { outline: none; }
-.xc::backdrop { background: #050a17; transition: opacity 0.5s; }
-.xc.is-leaving, .xc.is-leaving::backdrop { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .xc, .xc::backdrop { transition: none; } }

@@ -44,10 +44,14 @@ rows = np.arange(h)
 last = int(h * .403)
 ref = np.median(m, 1); ref[last:] = ref[last]
 diff = np.abs(m - ref[:, None]).max(-1)
-tree = np.clip((diff - 5) / 9, 0, 1)
+floor = np.full(h, 5.); floor[int(h * .392):int(h * .61)] = 14 # the haze over the hills behind the village is no tree
+tree = np.clip((diff - floor) / 9, 0, 1)
 tree[:int(h * .30)] = 0
 # what stands in the globe hides nothing here (the engine knows its depth): only what is behind it counts
-tree[:, int(h * .392):int(h * .61)] = 0
+near = Image.fromarray(((dist < 8.4) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))
+side = round(h * .225 / .62)
+globe = Image.new('L', (h, h)); globe.paste(near.resize((side, side)), ((h - side) // 2, (h - side) // 2))
+tree[np.asarray(globe.filter(ImageFilter.MaxFilter(9))) > 40] = 0
 tree = np.maximum.accumulate(tree, 0)
 ground = np.clip((rows[:, None] - h * .425) / (h * .018), 0, 1)
 sky = 1 - np.maximum(tree, ground)
