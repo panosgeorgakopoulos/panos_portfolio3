@@ -3,8 +3,10 @@ import * as S from './shaders';
 import { createFlakes, FLAKES, AMBIENT } from './snow';
 import { buildName, NAME_SPREAD, type NameMesh } from './name';
 import { growStar, FLAKE_SIZE } from './star';
-import { createFlight, type Flight, type Strip, type View } from './flight';
-import { REST, wave } from './figure';
+import { createFlight, type Flight, type View } from './flight';
+import { cheer, handAt, wave, type Pose } from './figure';
+import { createShow, CRYSTAL, PROGRAMME, WRITE, type Sky } from './show';
+import { BEAT, createCount, FIRST, ZERO } from './count';
 
 export type Box = { x: number; y: number; w: number; h: number };
 /** css px, relative to the canvas' top-left. globe: centre and radius of the glass sphere on screen.
@@ -14,17 +16,21 @@ type Img = string | HTMLImageElement | ImageBitmap | HTMLCanvasElement;
 /** body/arm: same size, registered (url or decoded image). pivot: shoulder as fractions from the top left. */
 export type FigureSource = { body: Img; arm: Img; pivot: [number, number] | { x: number; y: number } };
 export type GlobeOptions = { name: string; greek?: boolean; still?: boolean; words: HTMLCanvasElement; plates: string; figure: FigureSource };
-export type GlobeEvent = 'storm' | 'letter' | 'window' | 'star' | 'settled' | 'hoof' | 'clink' | 'gift' | 'pen' | 'landed' | 'left'; // from hoof on: Santa
+export type GlobeEvent = 'storm' | 'letter' | 'window' | 'star' | 'settled' | 'count' | 'midnight' | 'rocket' | 'boom' | 'crackle' | 'write'; // write: the sky is done, now the wish
 export type Stats = { frameMs: number; cpuMs: number; gpuMs: number; scale: number; width: number; height: number; hdr: boolean; t: number; phase: string };
 export type Globe = {
   /** swipe or device shake: movement since the last call, css px */
   shake(dx: number, dy: number): void;
   /** end of the gesture: the light sequence starts (called automatically 500 ms after the last shake if omitted) */
   release(): void;
-  /** Santa flies past, if the globe has not been touched yet; `there`: he has been, the presents lie in the snow */
-  visit?(there?: boolean): void;
-  /** Santa comes back and lands at this place on the screen (css px). `pen` runs 0..1 on his way down and to 2 as he leaves; false if he cannot come */
-  land?(x: number, y: number): boolean;
+  /** a firework of one's own, at this place on the screen (css px) */
+  launch?(x: number, y: number): void;
+  /** the great finale, once more: for the real midnight */
+  finale?(): void;
+  /** where the sparkler writes now (css px), or null once it has burnt down */
+  pen?(at: { x: number; y: number } | null): void;
+  /** told whenever the view tilts: by how many css px the scene has moved down */
+  tilted?: (px: number) => void;
   /** how many letters of the wish are written; `Infinity` for all */
   write(count: number): void;
   /** settles once the presents can be drawn, or never will be */
@@ -36,14 +42,13 @@ export type Globe = {
   snapshot(w: number, h: number, layout: Layout, lettering: HTMLCanvasElement): HTMLCanvasElement;
   destroy(): void;
   stats?(): Stats;
-  /** test hook: hold Santa at t seconds of his flight */
-  fly?(t: number, landing?: boolean): unknown;
   /** test hook: jump the sequence to t seconds after release and hold it there (null: run again) */
   seek?(t: number | null): void;
 };
 
 type V3 = [number, number, number];
 const PLATES = ['core_moon', 'wide_moon', 'core_tree', 'wide_tree', 'core_win_a', 'core_win_b', 'wide_win', 'core_name', 'wide_name', 'core_depth'] as const;
+const EXTRA = ['core_normal', 'sky'] as const; // for the light of the fireworks; without them the card still works
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const EYE_Y = .55, UPY = .99570, UPZ = -.09260, FY = -.09260, FZ = -.99570;
@@ -118,18 +123,20 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   // ---------------------------------------------------------------- assets
   // a stalled connection must not leave a blank screen: whatever is missing after 20 s counts as lost
   const wait = new AbortController(), limit = setTimeout(() => wait.abort(), 20000), { signal } = wait;
-  const [json, plates, body, arm, name, star] = await Promise.all([
+  const [json, plates, extra, body, arm, name, past, star] = await Promise.all([
     fetch(base + 'plates.json', { signal }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     Promise.all(PLATES.map((p) => bitmap(base + p + '.webp', signal, p === 'core_depth'))),
+    Promise.all(EXTRA.map((p) => bitmap(base + p + '.webp', signal, true))),
     bitmap(fig.body, signal, false, true), bitmap(fig.arm, signal, false, true),
     buildName(opts.name, GROUND) as Promise<NameMesh>,
+    buildName('2026', GROUND) as Promise<NameMesh>, // stands there until it is snowed under
     growStar(opts.name).catch(() => null),
   ]);
   clearTimeout(limit);
-  // Santa may come late or not at all; the card does not wait for him
-  let sack: ArrayBuffer | null = null, flight: Flight | null = null, called: boolean | null = null, flightHeld = false;
+  // the presents may come late or not at all; the card does not wait for them
+  let sack: ArrayBuffer | null = null, flight: Flight | null = null;
   const late = new AbortController();
-  if (plates.some((p) => !p)) { for (const b of [...plates, body, arm]) b?.close(); throw new Error('The village did not load'); }
+  if (plates.some((p) => !p)) { for (const b of [...plates, ...extra, body, arm]) b?.close(); throw new Error('The village did not load'); }
   const meta = readMeta(json);
   const nLetters = name.letters;
   const figAspect = body ? body.width / body.height : .63;
@@ -179,7 +186,6 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     };
     const plateTex = PLATES.map((p, i) => tex(plates[i], p === 'core_depth' ? { nearest: true } : { internal: gl.SRGB8_ALPHA8 }));
     const figTex = [body, arm].map((b) => tex(b, { internal: gl.SRGB8_ALPHA8, mip: true }));
-    const atlas = tex(name.atlas);
     const starTex = tex(null, star ? { raw: [star, FLAKE_SIZE], mip: true } : {});
     const mask = tex(null);
 
@@ -192,7 +198,9 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       gl.bindVertexArray(null);
       return { v, n: data.length / stride };
     };
-    const nameVao = vao(name.verts, [3, 3, 2, 3]), drift = vao(name.drift, [3, 3, 1]), shadow = vao(name.shadow, [3, 3, 1]);
+    const normTex = extra[0] && tex(extra[0]), skyTex = extra[1] ? tex(extra[1]) : tex(new ImageData(new Uint8ClampedArray([255, 255, 255, 255]), 1, 1));
+    const signs = [name, past].map((m) => ({ atlas: tex(m.atlas), verts: vao(m.verts, [3, 3, 2, 3]), drift: vao(m.drift, [3, 3, 1]), shadow: vao(m.shadow, [3, 3, 1]) }));
+    const show = createShow(gl, prog, star, FLAKE_SIZE, skyTex), numbers = createCount(gl, prog);
     const bulbs = vao(new Float32Array(meta.bulbs.flatMap((b, i) => [...b.p, (i * .618) % 1, ...b.c, .026])), [4, 4]);
     const smoke = vao(new Float32Array(meta.chimneys.flatMap((c, i) => Array.from({ length: 12 }, (_, k) => [c[0], c[1] + .012, c[2], (k / 12 + i * .37) % 1, 1, 1, 1, .058]).flat())), [4, 4]);
     const empty = gl.createVertexArray()!;
@@ -244,13 +252,13 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       return layered;
     };
     const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    return { prog, layer, hdr, P, plateTex, figTex, atlas, starTex, mask, nameVao, drift, shadow, bulbs, smoke, empty, flakes, size, ext };
+    return { prog, layer, hdr, P, plateTex, normTex, skyTex, figTex, signs, show, numbers, starTex, mask, bulbs, smoke, empty, flakes, size, ext };
   }
 
   // ---------------------------------------------------------------- state
   let L: Layout = { width: canvas.clientWidth || 390, height: canvas.clientHeight || 844, dpr: devicePixelRatio || 1, globe: { cx: 195, cy: 340, r: 170 }, text: { x: 20, y: 560, w: 350, h: 220 } };
   const calmly = matchMedia('(prefers-reduced-motion: reduce)');
-  let posing = false;                  // for the saved picture: arm at rest
+  let posing = false;                  // for the saved picture: the show held still
   let words = opts.words, ink = false, any = false, wrote = 0, inkAmt = 0;
   const work = document.createElement('canvas');
   type Phase = 'dark' | 'shaking' | 'sequence' | 'settled';
@@ -259,20 +267,27 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   let E = 0, haze = 0, thin = opts.still ? .05 : 1, kick = 0, lastShake = 0;
   const omega: V3 = [0, 1.6, 0];
   let swirl = 0;
-  const lit = { run: 0, boost: 0, tree: 0, win: [0, 0, 0, 0, 0, 0], letter: new Float32Array(40), here: new Float32Array(40), name: 0, fig: 0, star: 0 };
-  const done = { letter: 0, window: 0, star: false, settled: false };
+  const lit = { run: 0, boost: 0, tree: 0, win: [0, 0, 0, 0, 0, 0], letter: new Float32Array(40), here: new Float32Array(40), name: 0, fig: 0, star: 0, past: opts.still ? 0 : 1 };
+  const done = { letter: 0, window: 0, star: false, settled: false, count: 0, midnight: false, write: false };
+  let tilting = false, tilt = 0, told = 0, again = -99, idle = 0, nib: { x: number; y: number } | null = null, lead = { x: 0, y: 0 };
+  let tilted: ((px: number) => void) | undefined;
   const fns: Partial<Record<GlobeEvent, ((i: number) => void)[]>> = {};
   const emit = (e: GlobeEvent, i = 0) => fns[e]?.forEach((f) => f(i));
-  const letterAt = (i: number) => 2.5 + i * Math.min(.13, 1.5 / Math.max(1, nLetters));
-  const windowAt = (k: number) => 4.8 + k * .42;
-  const STAR0 = 5.2, STAR1 = 8.5, WAVE = 9.6, END = 11;
+  const letterAt = (i: number) => ZERO + .75 + i * Math.min(.13, 1.5 / Math.max(1, nLetters));
+  const windowAt = (k: number) => ZERO + 1.9 + k * .36;
+  const STAR0 = ZERO + CRYSTAL + 1.15, STAR1 = STAR0 + 1.9, CHEER = ZERO + 1.7, LONG = 18.5, END = ZERO + WRITE + 1.4;
+  /** seconds since midnight in the globe; far below zero while there is none */
+  const since = () => (phase === 'sequence' || phase === 'settled' ? t - ZERO : -99);
+  /** the blow of midnight itself */
+  const flash = () => { const T = since(), a = T >= 0 ? T : 9, b = clock - again; return 1.25 * Math.exp(-3 * a) * Math.min(1, a / .05 + .2) + (b >= 0 ? 1.1 * Math.exp(-3 * b) : 0); };
+  const pose = (): Pose => (posing || opts.still ? cheer(2.35, 9) : phase === 'dark' || phase === 'shaking' ? cheer(0, 1) : t < CHEER + LONG ? cheer(t - CHEER, LONG) : calmly.matches ? cheer(0, 1) : wave((t - CHEER - LONG - 3) % 9));
 
   /** what each light should be at this moment of the sequence */
   function targets() {
     const on = phase === 'sequence' || phase === 'settled';
     return {
       letter: (i: number) => (on && t > letterAt(i) ? 1 : 0),
-      here: on && t > 1.2 ? 1 : 0,
+      here: on && t > ZERO + .1 ? 1 : 0,
       win: (g: number) => (on && t > windowAt(ORDER.indexOf(g)) ? 1 : 0),
       tree: on && t > STAR1 ? 1 : 0,
       star: on ? clamp((t - STAR0) / (STAR1 - STAR0)) : 0,
@@ -284,7 +299,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     let name = 0;
     for (let i = 0; i < nLetters; i++) {
       lit.letter[i] = to(lit.letter[i], g.letter(i), 4, 5);
-      lit.here[i] = to(lit.here[i], g.here, 9, 4);
+      lit.here[i] = to(lit.here[i], g.here, 5, 4);
       name += lit.letter[i];
     }
     lit.name = name / Math.max(1, nLetters);
@@ -293,7 +308,8 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     // the light runs down from the star, then the windows answer
     if (g.tree) { lit.run = clamp((t - STAR1) / 1.25); lit.boost = smooth(STAR1 + 1.0, STAR1 + 1.9, t); }
     else { lit.boost *= Math.exp(-dt * 3); if (lit.tree < .01) lit.run = 0; }
-    lit.fig = to(lit.fig, phase === 'dark' ? 0 : t > 1.2 || phase === 'shaking' ? 1 : lit.fig, 5, 3);
+    lit.past = to(lit.past, phase === 'dark' ? 1 : 0, 1.2, phase === 'shaking' && haze < .4 ? .3 : 2.6);
+    lit.fig = to(lit.fig, 1, 1.4, 3);
     lit.star = g.star > 0 ? g.star : lit.star * Math.exp(-dt * 6);
   }
   function snap() {
@@ -301,7 +317,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     for (let i = 0; i < nLetters; i++) { lit.letter[i] = g.letter(i); lit.here[i] = g.here; }
     lit.name = g.letter(nLetters - 1);
     for (let i = 0; i < 6; i++) lit.win[i] = g.win(i);
-    lit.tree = g.tree; lit.run = g.tree ? clamp((t - STAR1) / 1.25) : 0; lit.boost = g.tree ? smooth(STAR1 + 1.0, STAR1 + 1.9, t) : 0; lit.star = g.star; lit.fig = phase === 'dark' ? 0 : 1;
+    lit.tree = g.tree; lit.run = g.tree ? clamp((t - STAR1) / 1.25) : 0; lit.boost = g.tree ? smooth(STAR1 + 1.0, STAR1 + 1.9, t) : 0; lit.star = g.star; lit.fig = 1; lit.past = phase === 'dark' ? 1 : 0;
   }
 
   function update(dt: number) {
@@ -310,17 +326,30 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     if (phase === 'shaking' && now - lastShake > 500) release();
     if (held === null) t += dt;
     if (phase === 'shaking') E = Math.max(E * Math.exp(-dt * .35), .55);
-    else E *= Math.exp(-dt * (t < .5 ? .3 : .95));
+    else E = Math.max(E * Math.exp(-dt * (t < .5 ? .3 : .95)), phase === 'sequence' && t < ZERO ? .40 : 0);
     if (E < .004) E = 0;
-    const wantHaze = phase === 'shaking' ? clamp(E * .9, 0, .92) : phase === 'sequence' ? .92 * (1 - smooth(.9, 3.3, t)) * (E > .001 ? 1 : 0) : 0;
+    const wantHaze = phase === 'shaking' ? clamp(E * .9, 0, .92) : phase === 'sequence' ? veil(t) : 0;
     haze += (wantHaze - haze) * (1 - Math.exp(-dt * (wantHaze > haze ? 5 : 2.4)));
-    thin = phase === 'shaking' ? Math.min(1, thin + dt * 3) : phase === 'sequence' ? Math.min(thin, 1 - .94 * smooth(2.6, 6.0, t)) : thin;
+    thin = phase === 'shaking' ? Math.min(1, thin + dt * 3) : phase === 'sequence' ? rest(t) : thin;
     swirl += dt * omega[1] * E * .7;
     for (let i = 0; i < 3; i++) omega[i] *= Math.exp(-dt * .25);
     inkAmt += ((ink ? 1 : 0) - inkAmt) * (1 - Math.exp(-dt * 2.6));
     settleLights(dt);
-    if (flight && !flightHeld) flight.step(dt, emit);
+    if (flight) flight.step(dt, () => {});
+    const T = since(), tip = hand();
+    R.show.step(dt, T, clock, emit);
+    if (tip && tip.glow > .3) R.show.spray(tip.x, tip.y, Math.floor(150 * dt * tip.glow + (clock * 7919) % 1), tip.size);
+    if (nib) { // evenly along the way since the last frame
+      const n = Math.ceil(240 * dt); for (let i = 1; i <= n; i++) R.show.spray(lead.x + (nib.x - lead.x) * i / n, lead.y + (nib.y - lead.y) * i / n, 1, .72 * Math.max(.8, L.globe.r / 175));
+      lead = { ...nib };
+    }
+    if (phase === 'settled' && held === null && !opts.still && !calmly.matches && T > 21 && wrote > 900 && clock > idle && R.show.free) { if (idle) R.show.launch(clock, null); idle = clock + 5 + 5 * Math.abs(Math.sin(clock * 12.9)); }
+    tilt = tilting ? smooth(-1.4, .7, T) * (1 - smooth(WRITE - 1.0, WRITE + .7, T)) : 0;
+    const px = Math.round(tilt * L.height * .165 * 2) / 2; if (px !== told) { told = px; tilted?.(px); }
     if (phase === 'sequence' || (phase === 'settled' && held === null && !done.settled && !opts.still)) {
+      while (done.count < 5 && t > FIRST + done.count * BEAT) emit('count', done.count++);
+      if (!done.midnight && t > ZERO) { done.midnight = true; E = Math.max(E, .75); kick = .7; emit('midnight'); }
+      if (!done.write && t > ZERO + WRITE) { done.write = true; emit('write'); }
       while (done.letter < nLetters && t > letterAt(done.letter)) emit('letter', done.letter++);
       while (done.window < 6 && t > windowAt(done.window)) emit('window', ORDER[done.window++]);
       if (!done.star && t > STAR1) { done.star = true; emit('star'); }
@@ -328,27 +357,41 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     }
   }
 
+  /** how much of the storm is still in the air: most of it gathers into the figures, all of it is thrown up once more at midnight */
+  const rest = (t: number) => (t < ZERO ? 1 - .84 * smooth(FIRST - .55, FIRST + .55, t) : (.16 + .16 * smooth(ZERO, ZERO + .12, t)) * (1 - .92 * smooth(ZERO + .5, ZERO + 2.8, t)));
+  /** the flakes are softer around midnight: thrown up in full white they would flicker */
+  const dim = () => (phase === 'sequence' ? 1 - .55 * smooth(ZERO - 1.2, ZERO - .2, t) * (1 - smooth(ZERO + 1.0, ZERO + 2.2, t)) : 1);
+  /** how thick the storm hangs in the glass: thinner while the seconds are counted, gone soon after midnight */
+  const veil = (t: number) => (t < ZERO ? .92 - .52 * smooth(.2, 1.3, t) : .40 * (1 - smooth(ZERO, ZERO + 1.5, t)));
   /** the height above which the water has already cleared */
-  const clearY = () => (phase === 'sequence' ? 1.15 - 1.75 * smooth(1.0, 4.8, t) : phase === 'shaking' ? 1.4 : .2);
+  const clearY = () => (phase === 'sequence' ? 1.15 - 1.75 * smooth(ZERO - .1, ZERO + 2.0, t) : phase === 'shaking' ? 1.4 : .2);
   const front = (): [number, number] => [meta.star[1] + .12 - (meta.star[1] + .85) * lit.run, lit.tree * Math.sin(Math.PI * clamp(lit.run)) ];
 
   function release() {
     if (phase !== 'shaking') return;
     phase = 'sequence'; t = 0;
-    done.letter = done.window = 0; done.star = done.settled = false;
+    done.letter = done.window = done.count = 0; done.star = done.settled = done.midnight = done.write = false;
+    // the view tilts up for the first show only: later the wish lies in the snow and holds its place
+    tilting = wrote === 0 && L.text.x < L.globe.cx && !calmly.matches;
   }
 
-  // ---------------------------------------------------------------- Santa
-  function greet() {
-    if (called === null || !flight) return;
-    if (called || phase === 'dark') flight.start(called);
-    called = null;
-  }
-  const crew = () => { if (sack && !flight) try { flight = createFlight(gl, sack, R.prog, R.hdr); } catch (e) { console.warn(e); sack = null; } };
+  // ---------------------------------------------------------------- presents, sky, sparkler
+  const crew = () => { if (sack && !flight) try { flight = createFlight(gl, sack, R.prog, R.hdr); flight.start(true); flight.fired = (i) => (posing ? -1 : R.show.fired(i, since(), clock)); } catch (e) { console.warn(e); sack = null; } };
   const view = (W: number, H: number, k: number): View => {
     const { cx, r } = L.globe, beside = L.text.x > cx;
     return { W, H, k, proj, exposure: meta.exposure, warm: .5 * inkAmt * lit.tree, left: cx / r, right: beside ? (L.text.x - cx) / r : (L.width - cx) / r };
   };
+
+  const where = (p: V3) => { const qy = p[1] - EYE_Y, qz = p[2] - 7.2, d = qy * FY + qz * FZ; return { x: p[0] / d, y: (qy * UPY + qz * UPZ) / d }; };
+  const heaven = (W: number, H: number, k: number): Sky => ({ W, H, k, proj, globe: { ...L.globe, cy: L.globe.cy + tilt * L.height * .165 }, centre: CT, width: W / k, height: H / k });
+  /** the tip of the sparkler in his hand, on the screen: as the ball of glass shows it */
+  function hand() {
+    const p = pose(), glow = clamp((p[0] - 1.3) / .5); if (glow <= 0 || (phase !== 'dark' && phase !== 'shaking' && t > CHEER + LONG && !posing && !opts.still)) return null;
+    const fm = meta.figure, h = fm.height / .72, w = h * figAspect, top = fm.driftTop + fm.height, [hx, hy] = handAt(p), lean = p[0] + p[1] + p[2];
+    const at = where([fm.pos[0] + (pivot[0] - .5) * w + (hx + .10 * Math.sin(lean - 1.25)) * h, top - pivot[1] * h + (hy + .10 * Math.cos(lean - 1.25)) * h, fm.pos[2]]);
+    const { cx, cy, r } = L.globe, q = { x: (at.x - CT.x) / CT.r, y: (at.y - CT.y) / CT.r }, l = Math.hypot(q.x, q.y), bend = 1 + .018 * (1 - l * l) - .085 * l ** 9;
+    return { x: cx + q.x * bend * r, y: cy + tilt * L.height * .165 - q.y * bend * r, glow, size: r / 210 };
+  }
 
   // ---------------------------------------------------------------- drawing
   const v3 = (p: Prog, n: string, a: number, b: number, c: number) => gl.uniform3f(p.u(n), a, b, c);
@@ -360,7 +403,8 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
 
   function use(p: Prog) { gl.useProgram(p.p); gl.uniform4f(p.u('uProj'), ...proj); }
   function lights(p: Prog) {
-    v3(p, 'uMoonDir', -.753, .622, .215); v3(p, 'uMoon', .17, .24, .40); v3(p, 'uAmb', .030, .050, .100);
+    v3(p, 'uMoonDir', -.753, .622, .215); const f = R.show.total;
+    v3(p, 'uMoon', .17 + f[0] * .26, .24 + f[1] * .26, .40 + f[2] * .26); v3(p, 'uAmb', .030 + f[0] * .07, .050 + f[1] * .07, .100 + f[2] * .07);
     gl.uniform3fv(p.u('uTreePos'), meta.star);
     const tl = lit.tree * lit.run;
     v3(p, 'uTreeCol', .34 * tl, .24 * tl, .13 * tl);
@@ -371,10 +415,13 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   }
 
   // the part of the buffer the name and its drifts cover
-  const lo = [9, 9, 9], hi = [-9, -9, -9];
-  for (const [data, stride] of [[name.verts, 11], [name.drift, 7]] as const)
-    for (let i = 0; i < data.length; i += stride) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], data[i + a]); hi[a] = Math.max(hi[a], data[i + a]); }
-  function nameRect(W: number, H: number) {
+  const spans = [name, past].map((m) => {
+    const lo = [9, 9, 9], hi = [-9, -9, -9];
+    for (const [data, stride] of [[m.verts, 11], [m.drift, 7]] as const)
+      for (let i = 0; i < data.length; i += stride) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], data[i + a]); hi[a] = Math.max(hi[a], data[i + a]); }
+    return { lo, hi };
+  });
+  function nameRect(W: number, H: number, { lo, hi }: { lo: number[]; hi: number[] }) {
     let x0 = W, y0 = H, x1 = 0, y1 = 0;
     for (let i = 0; i < 8; i++) {
       const x = i & 1 ? hi[0] : lo[0], qy = (i & 2 ? hi[1] : lo[1]) - EYE_Y, qz = (i & 4 ? hi[2] : lo[2]) - 7.2;
@@ -388,13 +435,16 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
 
   function render(W: number, H: number, k: number) {          // k: buffer px per css px
     const { P } = R, tg = R.size(W, H);
-    const { cx, cy, r } = L.globe;
-    const cssW = W / k, cssH = H / k;
+    const { cx, r } = L.globe, cy = L.globe.cy + tilt * L.height * .165;
+    const cssW = W / k, cssH = H / k, frozen = posing || !!opts.still, T = since();
     const A = 2 * r / (CT.r * cssW), C = 2 * r / (CT.r * cssH);
     proj = [A, 2 * cx / cssW - 1 - A * CT.x, C, 1 - 2 * cy / cssH - C * CT.y];
     const screen = (p: Prog) => {
       gl.uniform2f(p.u('uRes'), W, H); gl.uniform4f(p.u('uGlobe'), cx, cy, r, k); v3(p, 'uCentre', CT.x, CT.y, CT.r);
     };
+    const heavens = heaven(W, H, k), show = R.show;
+    show.light(heavens, T, clock, frozen, frozen ? 0 : flash());
+    const lamps = (p: Prog) => { gl.uniform2fv(p.u('uLampAt'), show.lampAt); gl.uniform3fv(p.u('uLampCol'), show.lampCol); };
     const flick = (i: number) => 1 + .035 * Math.sin(clock * (7 + i) + i * 2.1) * Math.sin(clock * (3.3 + i * .7));
     const moonUp = 1;
 
@@ -426,6 +476,8 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     scl('uSWw', sc.wide_win * allWin);
     gl.uniform2f(c.u('uH'), .225, .62);
     v3(c, 'uDepth', meta.near, meta.far, meta.euclid);
+    gl.uniform1f(c.u('uFire'), R.normTex && show.total[0] + show.total[1] + show.total[2] > .002 ? 1 : 0); lamps(c);
+    bind(c, 'uNorm', 10, R.normTex ?? R.skyTex); bind(c, 'uSky', 11, R.skyTex);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthFunc(gl.LEQUAL);
 
@@ -433,6 +485,11 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     const over = () => gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     const add = () => gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     over();
+
+    // the fireworks: behind the forest and the village, before anything that is drawn live
+    const gifts = flight && !frozen ? flight.gifts(view(W, H, k)).map((p) => { if (!p) return null; const q = where(p); return [q.x, q.y] as [number, number]; }) : [];
+    show.draw(heavens, T, clock, frozen, quality < .7 ? .6 : 1, gifts);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); over(); gl.bindVertexArray(R.empty);
 
     // the figure, behind his drift
     if (lit.fig > .01) {
@@ -442,27 +499,23 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       const key = .12 + .5 * Math.max(lit.tree, lit.name * .7);
       v3(P.fig, 'uKey', key * 1.0, key * .72, key * .48);
       gl.uniform1f(P.fig.u('uShow'), lit.fig);
-      // once after the star, then for a couple of seconds every nine, so the resting scene stays alive
-      const since = t - WAVE, again = since > 5 && !opts.still && !calmly.matches;
-      const pose = phase === 'dark' || phase === 'shaking' || posing ? REST : wave(again ? since % 9 : since);
+      const bent = pose();
       gl.depthMask(true);
       for (const i of [1, 0]) {                        // the arm, then the body: the shoulder turns behind the strap
         bind(P.fig, 'uTex', 0, R.figTex[i]);
         v3(P.fig, 'uAt', fm.pos[0], top - h / 2, fm.pos[2] - i * .002);
         gl.uniform4f(P.fig.u('uQuad'), w, h, pivot[0], pivot[1]);
-        v3(P.fig, 'uBend', ...pose);
+        v3(P.fig, 'uBend', ...bent);
         const [gx, gy] = i ? S.ARM_GRID : [1, 1];
         gl.uniform2i(P.fig.u('uGrid'), gx, gy);
         gl.drawArrays(gl.TRIANGLES, 0, gx * gy * 6);
       }
     }
 
-    if (flight && !posing) { flight.behind(view(W, H, k)); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); over(); gl.bindVertexArray(R.empty); }
-
-    // the name: drawn on its own with multisampling, then laid over the scene
-    const here = lit.here[0];
-    if (here > .002) {
-      const box = nameRect(W, H), layer = R.layer(box.w, box.h);
+    // the name, and until the shake the old year in its place: drawn on its own with multisampling, then laid over the scene
+    for (const [i, here] of [lit.here[0], lit.past].entries()) {
+      if (here < .004) continue;
+      const sign = R.signs[i], old = i === 1, box = nameRect(W, H, spans[i]), layer = R.layer(box.w, box.h);
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.ms);
       gl.viewport(-box.x, -box.y, W, H);
       gl.depthMask(true);
@@ -470,20 +523,20 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       const mounds = (v: { v: WebGLVertexArrayObject; n: number }) => {
         use(P.drift); lights(P.drift);
-        gl.uniform1f(P.drift.u('uShow'), here); gl.uniform1f(P.drift.u('uNameGlow'), lit.name);
+        gl.uniform1f(P.drift.u('uShow'), here); gl.uniform1f(P.drift.u('uNameGlow'), old ? .10 : lit.name);
         gl.depthMask(false);
         gl.bindVertexArray(v.v); gl.drawArrays(gl.TRIANGLES, 0, v.n);
         gl.depthMask(true);
       };
       const letters = () => {
         use(P.name); lights(P.name);
-        for (let i = 0; i < 40; i++) { letterU[i * 4] = lit.here[i]; letterU[i * 4 + 1] = lit.letter[i] * flick(i % 6); }
+        for (let i = 0; i < 40; i++) { letterU[i * 4] = old ? here : lit.here[i]; letterU[i * 4 + 1] = old ? .20 + .035 * Math.sin(clock * (1.1 + i * .3) + i * 2) : lit.letter[i] * flick(i % 6); }
         gl.uniform4fv(P.name.u('uLetter'), letterU);
-        bind(P.name, 'uAtlas', 0, R.atlas);
+        bind(P.name, 'uAtlas', 0, sign.atlas);
         gl.uniform1f(P.name.u('uSpread'), NAME_SPREAD);
-        gl.bindVertexArray(R.nameVao.v); gl.drawArrays(gl.TRIANGLES, 0, R.nameVao.n);
+        gl.bindVertexArray(sign.verts.v); gl.drawArrays(gl.TRIANGLES, 0, sign.verts.n);
       };
-      mounds(R.drift); mounds(R.shadow); letters();
+      mounds(sign.drift); mounds(sign.shadow); letters();
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layer.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, layer.out.f);
       gl.blitFramebuffer(0, 0, box.w, box.h, 0, 0, box.w, box.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tg.scene.f);
@@ -520,8 +573,11 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     use(P.snow); lights(P.snow);
     gl.uniform1f(P.snow.u('uPx'), C * H * .5); gl.uniform1f(P.snow.u('uThin'), thin);
     gl.uniform1f(P.snow.u('uAmbient'), AMBIENT); gl.uniform2f(P.snow.u('uView'), W, H);
-    gl.uniform1f(P.snow.u('uDim'), 1); gl.uniform1f(P.snow.u('uClearY'), clearY());
+    gl.uniform1f(P.snow.u('uDim'), dim()); gl.uniform1f(P.snow.u('uGold'), phase === 'sequence' ? smooth(.2, 1.4, t) * (1 - smooth(ZERO + .4, ZERO + 2.6, t)) : 0); gl.uniform1f(P.snow.u('uClearY'), clearY());
     R.flakes.draw(Math.round(FLAKES * (quality < .7 ? .6 : 1)));
+
+    if (phase === 'sequence') R.numbers.draw(t, clock, proj, C * H * .5);
+    gl.enable(gl.BLEND); over();
 
     // this person's crystal: a few near the glass, then the one that becomes the star
     gl.bindVertexArray(R.empty);
@@ -530,7 +586,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       gl.uniform1f(P.flake.u('uAlpha'), alpha); gl.uniform1f(P.flake.u('uBlur'), blur); gl.uniform1f(P.flake.u('uGlow'), glow);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
-    const near = phase === 'shaking' ? clamp(E * 1.4) : phase === 'sequence' ? clamp(E * 2) * (1 - smooth(3, 5.5, t)) : 0;
+    const near = phase === 'shaking' ? clamp(E * 1.4) : phase === 'sequence' ? clamp(E * 2) * (1 - smooth(.5, 1.6, t)) : 0;
     const cool: V3 = [.36 + .1 * allWin, .46, .66];
     use(P.flake); bind(P.flake, 'uTex', 0, R.starTex);
     gl.disable(gl.DEPTH_TEST);
@@ -545,7 +601,9 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     if (k1 > .001) {
       // quick to set off, then ever slower: the last half second hardly moves
       const e = k1 < .3 ? k1 * k1 / .3 * 1.62 : 1 - .514 * ((1 - k1) / .7) ** 2.4, tip = meta.star;
-      const from: V3 = [.26, .80, .42], f = 1 - e;
+      // it comes out of the firework that has its shape
+      const [sx, sy] = show.whereIs('crystal', heavens), deep = 8.6;
+      const from: V3 = [sx * deep, EYE_Y + deep * (FY + UPY * sy), 7.2 + deep * (FZ + UPZ * sy)], f = 1 - e;
       const at: V3 = [from[0] * f + tip[0] * e + .11 * Math.sin(k1 * 9) * f, from[1] * f + (tip[1] + .045) * e + .09 * f * e, from[2] * f + tip[2] * e];
       const landed = lit.tree;
       const tw = 1 + .08 * Math.sin(clock * 2.1) * Math.sin(clock * 3.7);
@@ -592,11 +650,17 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     gl.uniform1f(f.u('uT'), clock % 100); gl.uniform1f(f.u('uHaze'), haze); gl.uniform1f(f.u('uInk'), inkAmt); gl.uniform1f(f.u('uWrite'), posing ? 999 : wrote);
     gl.uniform1f(f.u('uClearY'), clearY()); gl.uniform1f(f.u('uWarm'), .40 + .20 * lit.tree + .14 * allWin);
     gl.uniform1f(f.u('uExposure'), meta.exposure); gl.uniform1f(f.u('uSwirl'), swirl);
-    v3(f, 'uHazeCol', .17 + .09 * allWin, .23 + .05 * allWin, .36);
+    lamps(f);
+    const gold = phase === 'sequence' ? smooth(.3, 1.4, t) * .5 : 0, fl = show.total;
+    v3(f, 'uHazeCol', .17 + .09 * allWin - .05 * gold + fl[0] * .10, .23 + .05 * allWin - .12 * gold + fl[1] * .10, .36 - .25 * gold + fl[2] * .10);
     gl.uniform3fv(f.u('uRefl'), [1.0 * lit.tree, .62 * lit.tree, .25 * lit.tree, .9 * allWin, .5 * allWin, .18 * allWin, .8 * lit.name, .45 * lit.name, .2 * lit.name]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    if (flight) { flight.before(view(W, H, k), posing); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(R.empty); }
+    if (flight) { flight.before(view(W, H, k), true); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(R.empty); }
+
+    const tip = hand(), tips = tip ? [{ ...tip, size: 34 * tip.size, glow: tip.glow * (.85 + .15 * Math.sin(clock * 43)) }] : [];
+    if (nib && !posing) tips.push({ ...nib, glow: .9 + .15 * Math.sin(clock * 51), size: 30 * Math.max(.8, r / 175) });
+    show.sparks(heavens, tips); gl.bindVertexArray(R.empty);
 
     // quiet snow in the night outside
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -666,7 +730,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     if (slow > 1200 && quality > .55) { quality = Math.max(.55, quality * .85); slow = 0; }
     if (fast > 6000 && quality < 1) { quality = Math.min(1, quality * 1.1); fast = 0; }
     carry += Math.min(gap, 66) / 1000;
-    const calm = (phase === 'dark' || phase === 'settled') && E === 0 && !flight?.flying;
+    const calm = (phase === 'dark' || phase === 'settled') && E === 0 && !nib && (!!opts.still || !R.show.busy(since(), clock));
     odd = !odd;
     if (calm && odd) return;                         // thirty frames a second are plenty for quiet snow
     const dt = Math.min(carry, .1); carry = 0;       // slow devices drop frames, not time
@@ -678,7 +742,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   const stop = () => { cancelAnimationFrame(raf); raf = 0; };
   const onVisibility = () => (document.hidden ? stop() : run());
   const onLost = (e: Event) => { e.preventDefault(); lost = true; stop(); };
-  const onRestored = () => { lost = false; queries.length = 0; sized = ''; R = initGL(); uploadWords(); if (flight) { const at = flight.time; flight = null; crew(); (flight as Flight | null)?.seek(at); } run(); };
+  const onRestored = () => { lost = false; queries.length = 0; sized = ''; R = initGL(); uploadWords(); if (flight) { flight = null; crew(); } run(); };
   document.addEventListener('visibilitychange', onVisibility);
   canvas.addEventListener('webglcontextlost', onLost);
   canvas.addEventListener('webglcontextrestored', onRestored);
@@ -686,7 +750,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
   run();
   const packed = fetch(base + '../sleigh.bin', { signal: late.signal }).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
     if (dead || !b) return;
-    sack = b; if (!lost) { crew(); greet(); }
+    sack = b; if (!lost) crew();
   }).catch(() => {});
 
   return {
@@ -706,18 +770,15 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       if (Math.abs(omega[1]) < .7) omega[1] = omega[1] < 0 ? -.7 : .7;
     },
     release,
-    visit(there = false) { called = there; greet(); },
-    land(x, y) {
-      if (!flight || lost) return false;
-      // the point on the snow seen there; never up among the trees, never under the globe's foot
-      const { cx, cy, r } = L.globe, k = CT.r / r, beside = x > cx + r;
-      const ray = (sy: number) => { const ty = CT.y - (sy - cy) * k; return { dy: FY + UPY * ty, dz: FZ + UPZ * ty }; };
-      const q = ray(Math.max(y, cy + r * (beside ? 1.18 : 1.75))), d = (SNOW - EYE_Y) / q.dy;
-      const strip: Strip = { x: (x - cx) * k * d, z: 7.2 + q.dz * d, half: Math.min(1.3, (beside ? (L.width - x) : L.width / 2) * k * d), beside };
-      flight.land(strip); return true;
+    launch(x, y) {
+      if (lost) return;
+      const { cx, cy, r } = L.globe, q = CT.r / r;
+      R.show.launch(clock, [CT.x + (x - cx) * q, Math.max(.10, CT.y - (y - cy) * q)], true);
     },
-    fly(s, landing) { flightHeld = true; return landing ? flight?.seekLanding(s) : flight?.seek(s); },
-    layout(l) { L = l; if (!lost) { update(0); draw(); } },
+    finale() { if (lost || opts.still) return; again = clock; R.show.finale(clock); emit('midnight'); },
+    pen(at) { if (at && !nib) lead = { ...at }; nib = at; },
+    set tilted(f: ((px: number) => void) | undefined) { tilted = f; },
+    layout(l) { L = l; if (l.text.x > l.globe.cx) tilting = false; if (!lost) { update(0); draw(); } },
     write(n) { wrote = Math.min(999, n); ink = any && wrote > 0; },
     packed,
     setWords(c) { words = c; if (!lost) uploadWords(); },
@@ -726,13 +787,15 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
       const out = document.createElement('canvas');
       out.width = w; out.height = h;
       if (lost || gl.isContextLost()) throw new Error('The drawing context is lost');
-      const keep = { L, phase, t, E, haze, thin, inkAmt, lit: { ...lit, win: lit.win.slice(), letter: lit.letter.slice(), here: lit.here.slice() } };
+      const keep = { L, phase, t, E, haze, thin, inkAmt, tilt, lit: { ...lit, win: lit.win.slice(), letter: lit.letter.slice(), here: lit.here.slice() } };
       const own = words; words = lettering; uploadWords();
-      L = layout; phase = 'settled'; t = 100; E = 0; haze = 0; thin = 0; snap(); inkAmt = any ? 1 : 0;
+      L = layout; phase = 'settled'; t = 100; E = 0; haze = 0; thin = 0; tilt = 0; snap(); inkAmt = any ? 1 : 0;
       canvas.width = w; canvas.height = h;
-      posing = true; render(w, h, w / layout.width); posing = false;
+      posing = true;
+      const tip = hand(), undo = R.show.pose(tip);
+      render(w, h, w / layout.width); posing = false; undo();
       out.getContext('2d')!.drawImage(canvas, 0, 0);
-      ({ L, phase, t, E, haze, thin, inkAmt } = keep);
+      ({ L, phase, t, E, haze, thin, inkAmt, tilt } = keep);
       Object.assign(lit, keep.lit);
       words = own; uploadWords();                    // before the next live frame, or it would show the picture's words
       sized = ''; draw();
@@ -740,7 +803,7 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     },
     destroy() {
       dead = true; stop(); late.abort();
-      for (const b of [...plates, body, arm]) b?.close();
+      for (const b of [...plates, ...extra, body, arm]) b?.close();
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
@@ -750,9 +813,9 @@ export async function createGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions)
     seek(s) {
       held = s;
       if (s === null) return;
-      phase = s >= END ? 'settled' : 'sequence'; t = s; E = s < 1 ? 1.1 : 1.1 * Math.exp(-s * .9); snap();
-      haze = .92 * (1 - smooth(.9, 3.3, s)); thin = 1 - .94 * smooth(2.6, 6.0, s);
-      done.letter = done.window = 0; done.star = done.settled = false;
+      phase = s < 0 ? 'dark' : s >= END ? 'settled' : 'sequence'; t = Math.max(0, s); E = s < ZERO ? .5 : .95 * Math.exp(-(s - ZERO) * .9); tilting = wrote === 0 && L.text.x < L.globe.cx; snap();
+      haze = s < 0 || s >= END ? 0 : veil(s); thin = rest(s);
+      done.letter = done.window = done.count = 0; done.star = done.settled = done.midnight = done.write = false;
     },
   };
 }

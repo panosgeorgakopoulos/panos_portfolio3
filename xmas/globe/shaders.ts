@@ -9,7 +9,7 @@ precision highp int;
 `;
 
 // camera of the plates: eye (0,.55,7.2) looking at (0,-.12,0)
-const CAM = `
+export const CAM = `
 const vec3 EYE = vec3(0.,.55,7.2), FWD = vec3(0.,-.09260,-.99570), UP = vec3(0.,.99570,-.09260);
 const float ZN = 3., ZF = 12.;
 uniform vec4 uProj;
@@ -36,7 +36,7 @@ vec3 irradiance(vec3 p, vec3 n, float wrap){
 }
 `;
 
-const NOISE = `
+export const NOISE = `
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
@@ -47,7 +47,7 @@ out vec2 vUv;
 void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv = p; gl_Position = vec4(p*2.-1.,0.,1.); }`;
 
 // screen px (css) <-> view tangents
-const SCREEN = `
+export const SCREEN = `
 uniform vec2 uRes;       // buffer size
 uniform vec4 uGlobe;     // cx, cy, r (css px), buffer px per css px
 uniform vec3 uCentre;    // tan x, tan y, tan radius of the sphere
@@ -62,6 +62,8 @@ uniform vec3 uSM, uSMw, uST, uSTw, uSW[6], uSWw, uSN, uSNw;  // plate scale * in
 uniform vec2 uH;          // half sizes: core, wide
 uniform vec3 uDepth;      // near, far, 1 if the plate stores euclidean distance
 uniform vec2 uFront;      // world height the tree's light has run down to, strength of the warm pulse there
+uniform sampler2D uNorm, uSky;                     // which way each surface faces; where the sky is open
+uniform float uFire; uniform vec2 uLampAt[4]; uniform vec3 uLampCol[4];   // fireworks: view angle and light
 out vec4 o;
 const float ZN = 3., ZF = 12.;
 vec2 puv(vec2 t, float h){ return vec2(t.x/h + 1., 1. - t.y/h)*.5; }
@@ -75,7 +77,7 @@ void main(){
     vec2 w = clamp(wu, .002, .998);
     col = textureLod(uWM,w,0.).rgb*uSMw + textureLod(uWT,w,0.).rgb*uSTw + textureLod(uWW,w,0.).rgb*uSWw + textureLod(uWN,w,0.).rgb*uSNw;
   }
-  float depth = 1.;
+  float depth = 1., high = 0., foot = 0.;                             // foot: the plinth, for the warm light to leave out
   if (core > 0.) {
     vec3 a = textureLod(uCA,cu,0.).rgb, b = textureLod(uCB,cu,0.).rgb;
     ivec2 ds = textureSize(uD,0);
@@ -89,14 +91,32 @@ void main(){
     vec3 c = textureLod(uCM,cu,0.).rgb*uSM + tree*(run + pulse*1.8) + tree.r*pulse*vec3(.5,.2,.04) + textureLod(uCN,cu,0.).rgb*uSN
       + a.r*uSW[0] + a.g*uSW[1] + a.b*uSW[2] + b.r*uSW[3] + b.g*uSW[4] + b.b*uSW[5];
     col = mix(col, c, core);
-    if (k < .9999 && edge < .999) {
+    if (k < .9988 && edge < .999) {
       float d = dist;
       if (uDepth.z > .5) d *= inversesqrt(1. + dot(t,t));
+      high = smoothstep(-1.16, -1.04, yw);                          // the globe and its foot, not the ground
+      foot = smoothstep(-1.19, -1.15, yw)*(1. - smoothstep(-.72, -.66, yw));
       depth = clamp(((ZF+ZN)/(ZF-ZN) - 2.*ZF*ZN/((ZF-ZN)*d))*.5 + .5, 0., 1.);
     }
   }
+  if (uFire > 0.) {
+    float open = depth < 1. ? 0. : textureLod(uSky, clamp(wu, .002, .998), 0.).r;
+    // what the moon shows of a surface stands in for its colour
+    vec3 seen = mix(textureLod(uWM, clamp(wu, .002, .998), 0.).rgb*uSMw, textureLod(uCM, clamp(cu, .002, .998), 0.).rgb*uSM, core);
+    vec3 alb = min(pow(max(seen, 0.)/vec3(.20,.27,.44), vec3(.62)), 1.15);
+    vec3 n = vec3(0.,1.,0.);
+    if (depth < 1.) n = normalize(mix(n, textureLod(uNorm, cu, 0.).rgb*2. - 1., max(high, smoothstep(.96, .70, edge)) + .0001));
+    vec3 e = vec3(0.), air = vec3(0.);
+    for (int i = 0; i < 4; i++) {
+      vec2 d = uLampAt[i] - t;
+      vec3 L = normalize(vec3(d.x*6., .50 + max(0., d.y)*2.4, .20));
+      e += uLampCol[i]*max(0., (dot(n, L) + .22)/1.22)/(1. + d.x*d.x*14.);
+      air += uLampCol[i]*(exp(-dot(d,d)*70.)*.030 + exp(-dot(d,d)*9.)*.010);
+    }
+    col += alb*e*mix(.26, .46, high)*(1. - open) + air*open;
+  }
   gl_FragDepth = depth;
-  o = vec4(ENC(col), 1.);
+  o = vec4(ENC(col), 1. - foot);
 }`;
 
 // --- the name: lanterns of packed snow and ice --------------------------------------------------
@@ -361,7 +381,7 @@ export const SIM_FS = `void main(){}`;
 export const SNOW_VS = CAM + LIGHT + `
 layout(location=0) in vec4 aPos;
 layout(location=1) in vec4 aVel;
-uniform float uPx, uThin, uAmbient, uDim, uClearY;
+uniform float uPx, uThin, uAmbient, uDim, uClearY, uGold;
 uniform vec2 uView;       // buffer size
 out vec2 vQ; out vec4 vC; out float vSoft;
 float h(float n){ return fract(sin(n)*43758.5453); }
@@ -385,8 +405,9 @@ void main(){
   a *= clamp((size*1.4)/(size + len*.5), .3, 1.);
   gl_Position = a > .012 ? c + vec4(off/uView*2.*c.w, 0., 0.) : vec4(2.,2.,2.,1.);
   vec3 n = normalize(vec3(-.2,.7,.6));
-  vec3 lit = uAmb*2.0 + uMoon*.9 + practicals(aPos.xyz, n, 1.)*1.7 + uNameCol*.05 + uDim*vec3(.05,.07,.11);
-  vQ = q; vC = vec4(lit*(.85 + .5*r2), a); vSoft = soft;
+  vec3 lit = uAmb*2.0 + uMoon*.9 + practicals(aPos.xyz, n, 1.)*1.7 + uNameCol*.05 + vec3(.05,.07,.11);
+  lit = mix(lit, vec3(1.5,.82,.26)*(.25 + 1.5*r1*r1), uGold*(amb ? .5 : .8));     // the old year's snow turns to sparks
+  vQ = q; vC = vec4(lit*(.85 + .5*r2)*uDim, a); vSoft = soft;
 }`;
 
 export const SNOW_FS = `
@@ -406,7 +427,7 @@ void main(){
   for (int i=0;i<4;i++){
     vec3 s = DEC(texture(uTex, vUv + uTexel*vec2(float(i&1)*2.-1., float(i>>1)*2.-1.)).rgb);
     float l = max(s.r, max(s.g, s.b));
-    c += s*max(0., l - uCut)/max(l, 1e-4);
+    c += s*max(0., min(l, 6.) - uCut)/max(l, 1e-4);   // no single point may flood its square of the glow
   }
   o = vec4(ENC(c*.25), 1.);
 }`;
@@ -424,6 +445,7 @@ uniform sampler2D uScene, uBloom, uMask;
 uniform vec4 uText;        // x, y, w, h css px
 uniform float uT, uHaze, uInk, uExposure, uSwirl, uClearY, uWarm, uWrite;
 uniform vec3 uHazeCol, uRefl[3];   // light of tree, windows, name
+uniform vec2 uLampAt[4]; uniform vec3 uLampCol[4];
 in vec2 vUv; out vec4 o;
 
 vec3 filmic(vec3 x){   // the same curve the plates were graded against
@@ -494,6 +516,12 @@ void main(){
     g += uRefl[0]*glint(q, vec2(.76,.18), vec2(.11,.24), .25)*.035;
     g += uRefl[1]*glint(q, vec2(-.78,-.22), vec2(.1,.2), -.3)*.035;
     g += uRefl[2]*glint(q, vec2(.63,-.62), vec2(.13,.02), .8)*.05;
+    // the fireworks run along the rim and lie, small and upside down, in the lower half of the ball
+    for (int i = 0; i < 4; i++) {
+      vec2 d = (uLampAt[i] - uCentre.xy)/uCentre.z, u = d/max(length(d), .3);
+      float arc = exp(-pow(abs((l - .962)/.020), 2.))*smoothstep(.55, 1., dot(q/max(l,1e-3), u));
+      vec2 m = q + d*.30; g += uLampCol[i]*(arc*.42 + exp(-dot(m,m)*46.)*.030);
+    }
     col += g*inside;
   }
   // the lip where glass sits in the base
@@ -520,12 +548,15 @@ void main(){
       if (dir.y < -.02) {
         float at = (-1.22 - EYE.y)/dir.y;
         ground = smoothstep(-3.2, -.6, EYE.z + dir.z*at);       // not out among the trees
-        // the plinth stands on that ground: a cylinder of radius one
-        float A = dot(dir.xz, dir.xz), B = dot(EYE.xz, dir.xz), C = dot(EYE.xz, EYE.xz) - 1.10, D = B*B - A*C;
-        if (D > -.09*A) {
+        // the plinth stands on that ground: its shape is in the picture, its lowest edge is a cylinder of radius one
+        float A = dot(dir.xz, dir.xz), B = dot(EYE.xz, dir.xz), C = dot(EYE.xz, EYE.xz) - .98, D = B*B - A*C;
+        if (D > -.03*A) {
           float hit = (-B - sqrt(max(D,0.)))/A, hy = EYE.y + dir.y*hit;
-          ground *= 1. - smoothstep(-.08*A, .06*A, D)*smoothstep(-1.27, -1.19, hy)*step(hy, -.6);
+          ground *= 1. - smoothstep(-.025*A, .02*A, D)*smoothstep(-1.25, -1.21, hy)*(1. - smoothstep(-1.14, -1.10, hy));
         }
+        vec2 px = .8/uRes; float a = 0.;
+        for (int i=0;i<4;i++) a += texture(uScene, vUv + px*vec2(float(i&1)*2.-1., float(i>>1)*2.-1.)).a;
+        ground *= a*.25;
       }
       pool *= ground*uInk;
       float have = dot(col, vec3(.2126,.7152,.0722));

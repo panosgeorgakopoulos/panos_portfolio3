@@ -22,4 +22,17 @@ export function wave(t: number): Pose {
     .10 * bent + .20 * swing(t - .13),
   ];
 }
+/** The arm up with a sparkler for `long` seconds, swaying a little. */
+export function cheer(t: number, long: number): Pose {
+  if (t <= 0 || t >= long) return REST;
+  const up = ease(0, 1.0, t) * (1 - ease(long - 1.1, long, t)), sway = Math.sin(t * 4.6) * (.55 + .45 * Math.sin(t * .83)) * up;
+  return [-.07 * bump(0, .4, t) + 1.98 * up + .06 * sway, .30 * up + .15 * Math.sin(t * 4.6 - .35) * up, .08 * up + .12 * Math.sin(t * 4.6 - .8) * up];
+}
+/** Where the hand is, from the shoulder, in heights of the picture (x right, y up): the same bend as in SPRITE_VS. */
+export function handAt([a, b, c]: Pose, far = .305): [number, number] {
+  const st = (e0: number, e1: number, v: number) => { const x = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return x * x * (3 - 2 * x); };
+  let x = 0, y = 0; const h = far / 24;
+  for (let i = 0; i < 24; i++) { const s = (i + .5) * h, r = a + b * st(.07, .21, s) + c * st(.215, .275, s), k = Math.cos(r), q = Math.sin(r); x += (.29 * k + .957 * q) * h; y += (.29 * q - .957 * k) * h; }
+  return [x, y];
+}
 export const figureAt = (base: string) => ({ body: `${base}figure-body.webp`, arm: `${base}figure-arm.webp`, pivot: PIVOT });

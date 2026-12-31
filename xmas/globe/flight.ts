@@ -185,6 +185,7 @@ export function createFlight(gl: WebGL2RenderingContext, data: ArrayBuffer, prog
   }
 
   let t = -1, beat = 0, said = 0; // -1: not here
+  let fired: (i: number) => number = () => -1;
   const use = (p: Prog, o: View) => { gl.useProgram(p.p); gl.uniform4f(p.u('uProj'), o.proj[0], o.proj[1], o.proj[2], o.proj[3]); };
   const solid = () => { gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); };
   function body(m: Mesh, at: Float32Array) {
@@ -274,12 +275,15 @@ export function createFlight(gl: WebGL2RenderingContext, data: ArrayBuffer, prog
   const chunk = (d: number[]) => { const out: V[] = []; for (let i = 0; i < d.length; i += 40) out.push([d[i], d[i + 1], d[i + 2]]); return out; };
 
   function presents(o: View) {
-    for (const f of falls) {
+    const lie: [number, () => void][] = []; // all the shadows first, then the presents from the farthest to the nearest
+    for (const [i, f] of falls.entries()) {
       const edge = (Math.abs(f.x) + f.s * .62) * 7.2 / (7.2 - f.z);
       if (t < f.t0 || edge > (f.x < 0 ? o.left : o.right)) continue;
       let q = t - f.t0, p: V, spin = 0, squash = 0;
       const rest = t >= f.end;
-      if (rest) { p = f.to; const a = t - f.end; squash = a < .5 ? Math.sin(a * 13) * Math.exp(-a * 9) * .16 : 0; }
+      if (rest) { p = f.to; const a = t - f.end; squash = a < .5 ? Math.sin(a * 13) * Math.exp(-a * 9) * .16 : 0;
+        const h = fired(i); // the rocket leaves: it crouches, jumps and settles
+        if (h >= 0) { squash = Math.sin(h * 15) * Math.exp(-h * 5) * .30; p = [p[0], p[1] + f.s * .62 * Math.max(0, Math.sin(Math.min(1, h / .42) * Math.PI)), p[2]]; } }
       else {
         let from = f.from, v = f.v, left = f.end - t;
         if (f.glass && q > f.time) { q -= f.time; from = f.first; v = f.v2; }
@@ -289,12 +293,13 @@ export function createFlight(gl: WebGL2RenderingContext, data: ArrayBuffer, prog
       const a = f.turn + spin * 3.1, b = spin * 2.3 + (rest ? .09 * Math.sign(f.x) : 0), ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
       const right: V = [sa, 0, ca], fw: V = [ca * cb, sb, -sa * cb], up = cross(right, fw);
       shade(o, f.x + f.s * .16, f.z - .01, f.s * (.95 + .5 * (1 - near)), .62 * near);
-      layered([p], f.s * 1.15, o, () => {
+      lie.push([p[2], () => layered([p], f.s * 1.15, o, () => {
         begin(o, true);
         const u = P.mesh.u; gl.uniform3f(u('uFire'), 9, 9, 9); gl.uniform3f(u('uPaper'), ...f.paper); gl.uniform1f(u('uGround'), GROUND); gl.uniform1f(u('uWarm'), o.warm);
         body(gift, matrix({ p, f: fw, u: up.map((c) => c * (1 - squash)) as V, r: right }, s));
-      });
+      })]);
     }
+    for (const [, put] of lie.sort((a, b) => a[0] - b[0])) put();
   }
 
   let path: ReturnType<typeof landing> | null = null, l = -1, pen = 0, wait = false; // the second visit, when he lands
@@ -309,6 +314,10 @@ export function createFlight(gl: WebGL2RenderingContext, data: ArrayBuffer, prog
     land(strip: Strip) { path = landing(strip); wait = t >= 0 && t < FLIGHT; l = path.start - 1.2 - (wait ? FLIGHT - t : 0); pen = 0; return path.over; },
     get flying() { return (t >= 0 && t < Math.max(FLIGHT, LANDED)) || (path !== null && l < path.over); },
     get time() { return t; },
+    /** seconds since the present `i` sent off a rocket, or -1 */
+    set fired(f: (i: number) => number) { fired = f; },
+    /** the presents that can be seen: where each lies */
+    gifts: (o: View): (V | null)[] => falls.map((f) => ((Math.abs(f.x) + f.s * .62) * 7.2 / (7.2 - f.z) > (f.x < 0 ? o.left : o.right) ? null : [f.to[0], f.to[1] + f.s * .3, f.to[2]])),
     step(dt: number, tell: Bell) {
       const hoof = (at: number, p: V) => { const b = Math.floor(at * 4.2); if (b !== beat) { beat = b; tell('hoof', Math.max(0, Math.min(1, 1.15 - (7.2 - p[2]) / 11)) ** 1.5); } };
       if (path && l < path.over) {

@@ -1,5 +1,6 @@
-// Without WebGL2 it is still a Christmas card: the same night, globe, name and wish, painted once on a 2D canvas.
+// Without WebGL2 it is still a New Year card: the same night, globe, name, wish and fireworks, painted once on a 2D canvas.
 import type { Globe, GlobeEvent, GlobeOptions, Layout } from './globe';
+import { wordPoints } from './show';
 import type { Setting } from './words';
 
 const BAKED = 'fallback.webp'; // the plates composited with every light on, without the glass (work-words/bake.py)
@@ -10,6 +11,24 @@ export function plainGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions, base: 
   const img = new Image();
   const packed = new Promise<void>((ok) => { img.onload = () => { scene = img; draw(); ok(); }; img.onerror = () => ok(); });
   img.src = base + BAKED;
+
+  /** the year and a few shells in full bloom, in the sky round the globe */
+  function fireworks(g: CanvasRenderingContext2D, { width, globe: { cx, cy, r } }: Layout) {
+    const line = Math.max(1, r / 150), half = Math.min(width * .42, r * 1.05), up = Math.max(half * .34, cy - r * 1.36);
+    g.save(); g.beginPath(); g.rect(0, 0, width, cy + r); g.arc(cx, cy, r, 0, 7); g.clip('evenodd');
+    g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    for (const [x, y, s, hue, fall] of [[-1.05, -.92, .56, 38, .34], [1.08, -.86, .54, 40, .34], [-1.6, -.62, .36, 356, .10], [1.62, -.55, .36, 205, .10], [-2.2, -.95, .5, 140, .12], [2.25, -.95, .5, 356, .12]]) {
+      const X = cx + x * r, Y = cy + y * r, R = s * r; if (X < -R || X > width + R) continue;
+      for (let i = 0; i < 74; i++) {
+        const a = i * 2.39996, q = Math.sqrt((i + .5) / 74), ex = X + Math.cos(a) * q * R, ey = Y + Math.sin(a) * q * R + R * fall * q, sx = X + (ex - X) * .45, sy = Y + (ey - Y) * .38;
+        const tail = g.createLinearGradient(sx, sy, ex, ey); tail.addColorStop(0, `hsla(${hue},95%,60%,0)`); tail.addColorStop(1, `hsla(${hue},95%,72%,.85)`);
+        g.strokeStyle = tail; g.lineWidth = line; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo((sx + ex) / 2, (sy + ey) / 2 - R * fall * .12, ex, ey); g.stroke();
+      }
+    }
+    g.shadowColor = '#ffb04a'; g.shadowBlur = r * .05; g.fillStyle = '#ffe2a8';
+    for (const { p } of wordPoints('2027', 520, 700)) { g.beginPath(); g.arc(cx + p[0] * half, up - p[1] * half, line * .95, 0, 7); g.fill(); }
+    g.restore();
+  }
 
   function paint(g: CanvasRenderingContext2D, L: Layout, words: boolean) {
     const { cx, cy, r } = L.globe;
@@ -46,6 +65,7 @@ export function plainGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions, base: 
       }
       g.restore();
     }
+    fireworks(g, L);
     const glass = g.createRadialGradient(cx - r * .35, cy - r * .4, r * .1, cx, cy, r);
     glass.addColorStop(0, 'rgba(255,255,255,0)'); glass.addColorStop(.8, 'rgba(170,200,255,.03)'); glass.addColorStop(1, 'rgba(200,222,255,.34)');
     g.fillStyle = glass; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();

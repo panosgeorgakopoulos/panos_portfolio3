@@ -29,13 +29,13 @@ export const still = () => window.matchMedia('(prefers-reduced-motion: reduce)')
 /** The right wish for the day a card or gift is opened. */
 export function greeting(greek = false): string {
   const now = Date.now();
-  if (now >= Date.parse('2027-01-01T00:00:00+02:00')) return greek ? 'Καλή χρονιά' : 'Happy New Year';
+  if (now >= Date.parse('2026-12-31T00:00:00+02:00')) return greek ? 'Καλή χρονιά' : 'Happy New Year';
   if (now >= Date.parse('2026-12-27T00:00:00+02:00')) return greek ? 'Καλές γιορτές' : 'Happy holidays';
   return greek ? 'Καλά Χριστούγεννα' : 'Merry Christmas';
 }
 
-// ---------- personal card links: /card/#Maria ----------
-// The name sits in the URL fragment, which browsers never send to a server. /card/ only carries the festive link
+// ---------- personal card links: /2027/#Maria (and the older /card/#Maria) ----------
+// The name sits in the URL fragment, which browsers never send to a server. /2027/ only carries the festive link
 // preview and forwards to /#for-Maria. The name is then moved to history.state before analytics loads, so it never
 // reaches Google Analytics or Clarity through the page address.
 
@@ -55,10 +55,10 @@ function parseName(raw: string): string {
   return cleanName(s.replace(/--/g, '\u0000').replace(/[-_+]/g, ' ').replace(/\u0000/g, '-'));
 }
 const inLink = (name: string) => encodeURIComponent(name.replace(/-/g, '--').replace(/ /g, '-')).replace(/'/g, '%27');
-/** The link of a card passed on, /card/#Nikos~Maria: for Nikos, signed by Maria. Null if either is not a name. */
+/** The link of a card passed on, /2027/#Nikos~Maria: for Nikos, signed by Maria. Null if either is not a name. */
 export function cardLink(to: string, from: string): string | null {
   const a = cleanName(to), b = cleanName(from);
-  return a && b ? `${location.origin}/card/#${inLink(a)}~${inLink(b)}` : null;
+  return a && b ? `${location.origin}/2027/#${inLink(a)}~${inLink(b)}` : null;
 }
 
 /** Takes the name out of the address bar. Runs on load and when a card link is opened in an already open tab. */

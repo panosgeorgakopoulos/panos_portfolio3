@@ -10,7 +10,7 @@ type Insets = { top: number; bottom: number; left: number; right: number };
 const NONE: Insets = { top: 0, bottom: 0, left: 0, right: 0 };
 const BASE = 1.47;
 
-export function arrange(width: number, height: number, dpr: number, wish: Wish, linksH = 64, safe = NONE): Arrangement {
+export function arrange(width: number, height: number, dpr: number, wish: Wish, linksH = 64, safe = NONE, least = 13): Arrangement {
   const W = width - safe.left - safe.right, H = height - safe.top - safe.bottom;
   const wide = height < 560 && width > height * 1.2; // only a phone on its side puts the wish beside the globe
   let r = 0, cx = 0, cy = 0, text!: Layout['text'], setting!: Setting, plate: Plate | null = null, spare = 0;
@@ -40,12 +40,12 @@ export function arrange(width: number, height: number, dpr: number, wish: Wish, 
       r = Math.min(widest, (H - need - linksH - air * 2) / (1 + BASE));
       r = Math.max(r, Math.min(W * .34, H * .22));
       cx = safe.left + W / 2;
-      plate = engraved ? platePlace(cx, 0, r, wish.hello) : null;
+      plate = engraved ? platePlace(cx, 0, r, wish.hello, least) : null;
       if (engraved && !plate) continue;
       spare = Math.max(0, H - r * (1 + BASE) - need - linksH - air * 2);
       // most of what is left becomes sky, so the globe stands on the snow and the wish follows close below
       cy = safe.top + air + r + spare * .74;
-      if (plate) plate = platePlace(cx, cy, r, wish.hello);
+      if (plate) plate = platePlace(cx, cy, r, wish.hello, least);
       const y = cy + r * BASE + air;
       const th = Math.max(120, height - safe.bottom - linksH - y);
       setting = setWish(words, tw, th, 16, max, em);

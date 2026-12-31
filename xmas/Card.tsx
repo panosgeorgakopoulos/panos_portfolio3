@@ -9,7 +9,7 @@ const wordsFor = (name: string, from: string): Words => {
   const greek = /\p{Script=Greek}/u.test(name);
   return {
     name, greek, hello: greeting(greek), forwarded: !!from,
-    message: greek ? 'Σου εύχομαι ξεκούραση, καλό φαγητό και αγαπημένους ανθρώπους γύρω σου. Να έχεις ένα υπέροχο 2027!' : 'I hope these days bring you rest, good food and the people you love. Have a brilliant 2027!',
+    message: greek ? 'Σου εύχομαι υγεία, αγαπημένους ανθρώπους γύρω σου και πολλές αφορμές για γιορτή. Να έχεις ένα υπέροχο 2027!' : 'I hope 2027 brings you good health, good people and plenty of reasons to celebrate. Have a brilliant year!',
     sign: from || (greek ? 'Πάνος' : 'Panos'),
   };
 };

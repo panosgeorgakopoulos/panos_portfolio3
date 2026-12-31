@@ -22,13 +22,13 @@ const probe = document.createElement('canvas').getContext('2d')!;
 const face = (size: number) => `650 ${size}px "Commissioner Snow", sans-serif`;
 
 /** Where the lettering goes for a globe of this size, or null where it would be too small to read. */
-export function platePlace(cx: number, cy: number, r: number, text: string): Plate | null {
+export function platePlace(cx: number, cy: number, r: number, text: string, least = 13): Plate | null {
   const front = project(0, MID, RADIUS), side = project(RADIUS * Math.sin(HALF), MID, RADIUS * Math.cos(HALF));
   const w = side[0] * 2 * r, sag = (front[1] - side[1]) * r;
   probe.font = face(100);
   const tall = TALL * 1.08 * r;
   const font = Math.min(tall * .72, (w * .94) / (probe.measureText(text).width / 100));
-  if (font < 13) return null;
+  if (font < least) return null;
   const h = tall + Math.abs(sag) + 4;
   return { x: cx - w / 2, y: cy + front[1] * r - Math.max(sag, 0) - tall / 2 - 2, w, h, font, sag };
 }

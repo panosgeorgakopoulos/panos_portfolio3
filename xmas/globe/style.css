@@ -17,13 +17,16 @@
 .globe-card .gc-globe:focus { outline: 0; }
 .globe-card .gc-globe:focus-visible { outline: 2px solid #ffdf9a; outline-offset: 6px; }
 
-.gc-plate { position: absolute; pointer-events: none; opacity: 0; transition: opacity 1.6s ease .2s; }
+.gc-plate { position: absolute; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
 .gc-plate[hidden] { display: none; }
 .is-ready .gc-plate { opacity: 1; }
 .gc-hint { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; font-size: clamp(16px, 4.4vw, 19px); font-weight: 560; letter-spacing: .02em; color: #fbf6ee; text-shadow: 0 1px 2px #040a1c, 0 0 14px #040a1c; opacity: 0; transition: opacity .5s; }
 .gc-swipe { display: block; overflow: visible; filter: drop-shadow(0 1px 3px #040a1c); }
 .is-ready .gc-hint { opacity: .95; transition: opacity 1.4s .9s; }
 .is-ready.is-begun .gc-hint { opacity: 0; transition: opacity .3s; }
+/* after the wish: the sky is theirs */
+.gc-tap { position: absolute; margin: 0; text-align: center; pointer-events: none; font-size: clamp(16px, 4.2vw, 19px); font-weight: 560; letter-spacing: .02em; color: #fbf6ee; text-shadow: 0 1px 2px #040a1c, 0 0 14px #040a1c; opacity: 0; transition: opacity .5s; }
+.is-tap .gc-tap { opacity: .95; transition: opacity 1.2s; }
 .gc-finger { transform-origin: 48px 46px; animation: gc-swipe 2.6s cubic-bezier(.45, 0, .55, 1) infinite; }
 .is-begun .gc-finger { animation: none; }
 @keyframes gc-swipe { 0%, 100% { transform: translateX(-15px) rotate(-9deg); } 50% { transform: translateX(15px) rotate(9deg); } }

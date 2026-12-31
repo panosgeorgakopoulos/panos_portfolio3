@@ -102,6 +102,14 @@ export function setWish(wish: Wish, w: number, h: number, min: number, max: numb
 const glyphs = (text: string) => text.match(/\P{M}\p{M}*/gu) ?? [];
 export const letters = (text: string) => glyphs(text).filter((c) => c.trim()).length;
 
+/** Where the pen stands for each letter, in the order in which they are written. */
+export function penPath(s: Setting): { x: number; y: number }[] {
+  return s.lines.flatMap((l) => {
+    const left = l.x - width(l.text, l.weight, l.size) / 2; let done = '';
+    return glyphs(l.text).flatMap((c) => { const a = width(done, l.weight, l.size); done += c; const b = width(done, l.weight, l.size); return c.trim() ? [{ x: left + (a + b) / 2, y: l.y - l.size * .32 }] : []; });
+  });
+}
+
 /** The ink mask. Red: the ink. Blue: whose turn it is, the first letter 1, the next 2, so the wish can be written one by one. */
 export function paintMask(canvas: HTMLCanvasElement, s: Setting, scale: number) {
   const W = Math.max(2, Math.round(s.w * scale)), H = Math.max(2, Math.round(s.h * scale));

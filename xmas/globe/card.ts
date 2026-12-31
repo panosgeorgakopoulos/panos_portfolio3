@@ -5,9 +5,11 @@ import { figureAt } from './figure';
 import { LINES, MARKS } from './icons';
 import { arrange, type Arrangement } from './layout';
 import { plainGlobe } from './plain';
-import { paintPlate } from './plate';
+import { paintPlate, platePlace } from './plate';
 import { createSound } from './sound';
-import { letters, loadFonts, paintLit, paintMask } from './words';
+import { ZERO } from './count';
+import { WRITE } from './show';
+import { letters, loadFonts, paintLit, paintMask, penPath } from './words';
 
 export type Words = { name: string; hello: string; message: string; sign: string; greek: boolean; forwarded?: boolean }; // forwarded: signed by someone other than Panos
 export type Options = { onLeave?: () => void; onRest?: () => void; base?: string; link?: (to: string, from: string) => string | null; words?: (name: string, from: string) => Words }; // onRest: the wish is out and the picture is ready
@@ -28,8 +30,8 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
   const { greek, name } = words;
   const base = options.base ?? './';
   const t = greek
-    ? { globe: 'Η χιονόμπαλα. Πάτα Enter για να την κουνήσεις.', hint: 'Κούνησέ την', keep: 'Κράτησέ την', hold: 'Κράτα πατημένη την εικόνα για να την αποθηκεύσεις', back: 'Πίσω', site: words.forwarded ? 'Site του Πάνου' : 'Δες το site μου', share: 'Στείλε την', title: 'Στείλε την ευχή', to: 'Για', from: 'Από', who: 'π.χ. Μαρία, Γιώργο', you: 'Το όνομά σου', asLink: 'Σύνδεσμος', asPicture: 'Εικόνα', link: 'Αντιγραφή', sms: 'Μήνυμα', mail: 'Email', more: 'Άλλα', save: 'Αποθήκευση', copy: 'Αντιγραφή', send: 'Εφαρμογές', copied: 'Ο σύνδεσμος αντιγράφηκε.', paste: 'Ο σύνδεσμος αντιγράφηκε. Κάνε επικόλληση στη συνομιλία.', pictured: 'Η εικόνα αντιγράφηκε.', bad: 'Γράψε πρώτα για ποιον είναι, μόνο με γράμματα.', badFrom: 'Γράψε και το όνομά σου, μόνο με γράμματα.', failed: 'Δεν τα κατάφερα. Δοκίμασε ξανά.', drawing: 'Ζωγραφίζω την εικόνα…', gift: 'Μια χιονόμπαλα για σένα', sound: 'Ήχος', shaken: 'Χιονίζει μέσα στη χιονόμπαλα.', scene: name ? `Το όνομά σου, ${name}, γραμμένο με χιόνι μέσα σε μια χιονόμπαλα με χωριό και δέντρο.` : 'Μια χιονόμπαλα με χωριό και δέντρο.' }
-    : { globe: 'Snow globe. Press Enter to shake it.', hint: 'Shake it', keep: 'Save it', hold: 'Hold the picture to save it', back: 'Back', site: words.forwarded ? 'Visit Panos’s site' : 'Visit my site', share: 'Share it', title: 'Share the wish', to: 'For', from: 'From', who: 'Their name', you: 'Your name', asLink: 'Link', asPicture: 'Picture', link: 'Copy link', sms: 'Messages', mail: 'Email', more: 'More', save: 'Save', copy: 'Copy', send: 'Apps', copied: 'Link copied.', paste: 'Link copied. Paste it in your chat.', pictured: 'Picture copied.', bad: 'First write who it is for, letters only.', badFrom: 'Write your name too, letters only.', failed: 'That did not work. Please try again.', drawing: 'Drawing the picture…', gift: 'A snow globe for you', sound: 'Sound', shaken: 'Snow is falling inside the globe.', scene: name ? `Your name, ${name}, written in snow inside a globe with a village and a tree.` : 'A snow globe with a village and a tree.' };
+    ? { globe: 'Η χιονόμπαλα. Πάτα Enter για να την κουνήσεις.', hint: 'Κούνησέ την', tap: 'Πάτα στον ουρανό', left: '2027 σε', keep: 'Κράτησέ την', hold: 'Κράτα πατημένη την εικόνα για να την αποθηκεύσεις', back: 'Πίσω', site: words.forwarded ? 'Site του Πάνου' : 'Δες το site μου', share: 'Στείλε την', title: 'Στείλε την ευχή', to: 'Για', from: 'Από', who: 'π.χ. Μαρία, Γιώργο', you: 'Το όνομά σου', asLink: 'Σύνδεσμος', asPicture: 'Εικόνα', link: 'Αντιγραφή', sms: 'Μήνυμα', mail: 'Email', more: 'Άλλα', save: 'Αποθήκευση', copy: 'Αντιγραφή', send: 'Εφαρμογές', copied: 'Ο σύνδεσμος αντιγράφηκε.', paste: 'Ο σύνδεσμος αντιγράφηκε. Κάνε επικόλληση στη συνομιλία.', pictured: 'Η εικόνα αντιγράφηκε.', bad: 'Γράψε πρώτα για ποιον είναι, μόνο με γράμματα.', badFrom: 'Γράψε και το όνομά σου, μόνο με γράμματα.', failed: 'Δεν τα κατάφερα. Δοκίμασε ξανά.', drawing: 'Ζωγραφίζω την εικόνα…', gift: 'Μια πρωτοχρονιάτικη ευχή για σένα', sound: 'Ήχος', shaken: 'Πέντε, τέσσερα, τρία, δύο, ένα… Πυροτεχνήματα!', scene: name ? `Το όνομά σου, ${name}, γραμμένο με χιόνι μέσα σε μια χιονόμπαλα με χωριό και δέντρο. Στον ουρανό πυροτεχνήματα γράφουν 2027.` : 'Μια χιονόμπαλα με χωριό και δέντρο. Στον ουρανό πυροτεχνήματα γράφουν 2027.' }
+    : { globe: 'Snow globe. Press Enter to shake it.', hint: 'Shake it', tap: 'Tap the sky', left: '2027 in', keep: 'Save it', hold: 'Hold the picture to save it', back: 'Back', site: words.forwarded ? 'Visit Panos’s site' : 'Visit my site', share: 'Share it', title: 'Share the wish', to: 'For', from: 'From', who: 'Their name', you: 'Your name', asLink: 'Link', asPicture: 'Picture', link: 'Copy link', sms: 'Messages', mail: 'Email', more: 'More', save: 'Save', copy: 'Copy', send: 'Apps', copied: 'Link copied.', paste: 'Link copied. Paste it in your chat.', pictured: 'Picture copied.', bad: 'First write who it is for, letters only.', badFrom: 'Write your name too, letters only.', failed: 'That did not work. Please try again.', drawing: 'Drawing the picture…', gift: 'A New Year wish for you', sound: 'Sound', shaken: 'Five, four, three, two, one… Fireworks!', scene: name ? `Your name, ${name}, written in snow inside a globe with a village and a tree. Fireworks spell 2027 in the sky.` : 'A snow globe with a village and a tree. Fireworks spell 2027 in the sky.' };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse = matchMedia('(pointer: coarse)').matches;
   const wish = { hello: words.hello, message: words.message, sign: words.sign, greek };
@@ -49,6 +51,7 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
   finger.append(svg('path', { d: 'M44 46c-2-4-6-9-9-12-2-2 1-5 4-3l5 4V14c0-4 6-4 6 0v12c1-3 6-3 6 1 1-3 6-2 6 2 1-2 5-1 5 2v7c0 4-2 6-3 8', fill: 'rgba(8,16,40,.45)' }));
   swipe.append(svg('path', { d: 'M22 12q-8 3-14 0m4-5-5 5 4 5M72 12q8 3 14 0m-4-5 5 5-4 5' }), finger);
   hint.append(swipe, el('p', '', t.hint));
+  const tap = el('p', 'gc-tap', t.tap); tap.setAttribute('aria-hidden', 'true');
   const plateCanvas = el('canvas', 'gc-plate'); plateCanvas.setAttribute('aria-hidden', 'true');
   const lit = el('canvas', 'gc-lit'); lit.setAttribute('aria-hidden', 'true');
   const seal = el('div', 'gc-seal'); seal.setAttribute('aria-hidden', 'true');
@@ -106,7 +109,7 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
   const cross = svg('path', { d: 'M13 7.5l5 5M18 7.5l-5 5', display: 'none' });
   icon.append(svg('path', { d: 'M3 7.5h3l4-3.5v12l-4-3.5H3z' }), waves, cross);
   mute.append(icon);
-  card.append(sr, live, canvas, plateCanvas, lit, stage, hint, seal, end, mute, scrim, sheet);
+  card.append(sr, live, canvas, plateCanvas, lit, stage, hint, tap, seal, end, mute, scrim, sheet);
   root.append(card);
 
   const sound = createSound(Array.from(name || words.hello).filter((c) => /\p{L}/u.test(c)));
@@ -141,26 +144,51 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
     place(stage, g.cx - g.r, g.cy - g.r, g.r * 2, g.r * 2);
     place(end, l.x, l.y, l.w);
     place(hint, at.wide ? text.x : 0, at.wide ? g.cy - 20 : g.cy + g.r * 1.47 + Math.max(0, Math.min(44, (at.height - g.cy - g.r * 1.47 - 96) * .4)), at.wide ? text.w : at.width);
+    // where the glass reaches the top of the screen, the hint goes into the sky at its shoulder
+    const above = g.cy - g.r > 34 + safe.top, beside = g.cx - g.r > 170, w = above ? at.width : beside ? 200 : 86;
+    place(tap, above ? 0 : beside ? g.cx - g.r * 1.12 - w / 2 : safe.left + 8, safe.top + (above ? 15 : beside ? 26 : 12), w);
     place(seal, text.x + setting.seal.x - setting.seal.d / 2, text.y + setting.seal.y - setting.seal.d / 2, setting.seal.d, setting.seal.d);
     const p = at.plate;
     plateCanvas.hidden = !p;
     if (p) {
       place(plateCanvas, p.x, p.y, p.w, p.h);
       plateCanvas.width = Math.round(p.w * dpr); plateCanvas.height = Math.round(p.h * dpr);
-      const g = plateCanvas.getContext('2d')!; g.scale(dpr, dpr);
-      paintPlate(g, { ...p, x: 0, y: 0 }, words.hello, dpr);
+      engrave();
     }
     repaint();
     globe?.layout(at);
     made = null; file = null;
     if (out && !pressing) later(() => void picture().catch(() => {}), 600);
   }
+  // ---------- the plinth: how long the old year still has, then the greeting ----------
+  const newYear = +new Date(2027, 0, 1), clock = () => { // by their own clock, and only on its last day
+    const s = Math.ceil((newYear - Date.now()) / 1000); if (s <= 0 || s > 86400) return '';
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${t.left} ${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+  };
+  let engraved = '';
+  function engrave() {
+    const p = at?.plate; if (!p) return;
+    const begun = card.classList.contains('is-begun'), left = begun && !(out && newYear - Date.now() < 36e5) ? '' : clock(), text = left || words.hello;
+    const { dpr } = at!, g = plateCanvas.getContext('2d')!, { cx, cy, r } = at!.globe;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, plateCanvas.width, plateCanvas.height); g.scale(dpr, dpr);
+    // the figures keep their size while they change
+    const font = left ? Math.min(p.font, platePlace(cx, cy, r, `${t.left} 00:00:00`)?.font ?? p.font * .8) : p.font;
+    paintPlate(g, { ...p, font, x: 0, y: 0 }, text, dpr); engraved = text;
+  }
+  function begin() {
+    if (card.classList.contains('is-begun')) return;
+    card.classList.add('is-begun');
+    if (still || card.classList.contains('is-plain')) engrave();
+    else if (engraved && engraved !== words.hello) { plateCanvas.style.opacity = '0'; later(() => { engrave(); plateCanvas.style.opacity = ''; }, 1700); }
+  }
   let pen = 0; // letters written so far
+  let path: { x: number; y: number }[] = [];
   function repaint() {
     if (!at) return;
     // beside the globe the wish lies over trees and sky, where nothing can be pressed: it is lettered in light
     if (at.wide) { mask.width = mask.height = 2; mask.getContext('2d')!.fillRect(0, 0, 2, 2); } else paintMask(mask, at.setting, at.dpr);
-    globe?.setWords(mask); globe?.write(pen);
+    path = penPath(at.setting); globe?.setWords(mask); globe?.write(pen);
     lit.hidden = !at.wide || card.classList.contains('is-plain');
     if (lit.hidden) return;
     const { text, dpr } = at;
@@ -284,29 +312,44 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
   function finish(instant = false) {
     if (out || dead) return;
     pressing = false; out = true; write(Infinity); cancel(watch);
-    card.classList.add('is-out', 'is-begun');
+    begin(); card.classList.add('is-out'); globe?.pen?.(null);
     live.textContent = `${words.hello}${name ? `, ${name}` : ''}. ${words.message} ${words.sign}.`;
-    later(() => void picture().catch((e) => console.warn(e)).then(() => { if (!dead) options.onRest?.(); }), instant ? 100 : 1600);
+    if (!still && globe?.launch) { later(() => card.classList.add('is-tap'), 2600); later(() => card.classList.remove('is-tap'), 12000); }
+    // the picture takes a moment to draw: not while the last sparks are still falling
+    later(() => void picture().catch((e) => console.warn(e)).then(() => { if (!dead) options.onRest?.(); }), instant ? 100 : 2400);
   }
-  /** Santa writes it on his way down; if he cannot come, the letters appear by themselves */
+  /** a spark falls out of the 2027 and writes it like a sparkler, letter by letter */
   function reveal(instant = false) {
     if (out || pressing || !at) return;
-    pressing = true; card.classList.add('is-begun');
+    pressing = true; begin();
     if (instant) { finish(true); return; }
-    const { text, setting } = at;
-    if (globe?.land?.(text.x + text.w / 2, text.y + setting.bottom)) { watch = later(() => finish(), 22000); return; }
-    const n = count(), all = n.message + n.sign, t0 = performance.now();
-    const next = () => { const k = (performance.now() - t0) / 48; write(Math.min(k, all)); if (k < all + 12) later(next, 24); else finish(); };
-    next();
+    const n = count(), all = n.message + n.sign, FALL = .85, EACH = Math.max(.034, Math.min(.05, 5 / n.message)), SIGN = .095, SWING = .45;
+    const from = { x: at.globe.cx, y: Math.max(20, at.globe.cy - at.globe.r * 1.2) };
+    let was = 0, t_ = 0;
+    const tick = (now: number) => {
+      if (dead || out || !at) return;
+      t_ += was ? Math.min(.1, (now - was) / 1000) : 0; was = now;
+      const spot = (k: number) => { const p = path[Math.max(0, Math.min(path.length - 1, k))]; return { x: at!.text.x + p.x, y: at!.text.y + p.y }; };
+      if (t_ < FALL) { // out of the sky in an arc, faster and faster
+        const f = t_ / FALL, e = f * f, to = spot(0); globe?.pen?.({ x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * e }); requestAnimationFrame(tick); return;
+      }
+      const s = t_ - FALL, message = n.message * EACH, k = s < message ? s / EACH : s < message + SWING ? n.message : n.message + (s - message - SWING) / SIGN;
+      write(Math.min(k, all));
+      // the hand glides from letter to letter, and swings over to the next line
+      const i = Math.min(all - 1, Math.floor(k)), a = spot(i), b = spot(Math.min(all - 1, i + 1)), f = k >= all ? 1 : k - i, far = Math.abs(b.y - a.y) > 4, g = far ? f * f * (3 - 2 * f) : f;
+      const lift = k >= n.message && s < message + SWING ? 0 : Math.sin(s * 23) * at.setting.size * .16;
+      globe?.pen?.(k < all ? { x: a.x + (b.x - a.x) * g, y: a.y + (b.y - a.y) * g + lift } : null);
+      if (k < all + 2) requestAnimationFrame(tick); else finish();
+    };
+    requestAnimationFrame(tick); watch = later(() => finish(), 30000);
   }
-  function onPen(v: number) { if (out) return; const n = count(); write(v <= 1 ? v * n.message : n.message + (v - 1) * n.sign); }
 
   // ---------- shaking ----------
   function stopAuto() { cancel(autoTimer); autoStrokes.forEach(cancel); autoStrokes = []; }
   function shake(dx: number, dy: number) {
     if (still || !globe) return;
     cancel(releaseTimer); cancel(settleTimer);
-    card.classList.add('is-begun');
+    begin(); card.classList.remove('is-tap');
     globe.shake(dx, dy);
     sound.swirl(Math.min(1, Math.hypot(dx, dy) / 40 + .2));
   }
@@ -315,8 +358,13 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
     cancel(releaseTimer);
     releaseTimer = later(() => {
       globe?.release();
-      // should the scene never report that it settled, the wish still comes
-      cancel(settleTimer); settleTimer = later(() => reveal(), 14000);
+      // should the scene stand still and never report that it settled, the wish still comes; one that is only slow is waited for
+      let seen = -1;
+      const sure = () => {
+        const s = globe?.stats?.(), moving = !!s && s.phase === 'sequence' && s.t > seen + .3;
+        if (document.hidden || moving) { if (s) seen = s.t; settleTimer = later(sure, 3000); } else reveal();
+      };
+      cancel(settleTimer); settleTimer = later(sure, (ZERO + WRITE + 8) * 1000);
     }, ms);
   }
   function burst(strokes: number, size: number, dx = 1, dy = .35) {
@@ -348,7 +396,11 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
     hands.delete(e.pointerId);
     if (hands.size) return;
     if (h.far > 10) letGo();
-    else if (e.type === 'pointerup') burst(4, 16);
+    else if (e.type === 'pointerup') {
+      // a tap on the globe shakes it; anywhere else, once the show is on, it sends up a rocket
+      const box = card.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top, g = at?.globe;
+      if (g && globe?.launch && !still && card.classList.contains('is-begun') && (!out || Math.hypot(x - g.cx, y - g.cy) > g.r)) { card.classList.remove('is-tap'); globe.launch(x, y); } else burst(4, 16);
+    }
     else if (!card.classList.contains('is-begun')) { touched = false; arm(8000); } // the system took the touch away
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) on(card, type, lift);
@@ -410,11 +462,11 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
     const o = { name: w.name, greek: w.greek, still: true, words: blank, plates: `${base}plates/`, figure: figureAt(base) };
     const g = card.classList.contains('is-plain') ? plainGlobe(c, o, base, () => poster(w).setting) : await createGlobe(c, o);
     try {
-      g.visit?.(true); await Promise.race([g.packed, new Promise((ok) => setTimeout(ok, 4000))]);
+      await Promise.race([g.packed, new Promise((ok) => setTimeout(ok, 4000))]);
       return await compose(g, w);
     } finally { g.destroy(); }
   }
-  const poster = (w: Words) => arrange(432, 540, 2.5, { hello: w.hello, message: w.message, sign: w.sign, greek: w.greek }, 6);
+  const poster = (w: Words) => arrange(432, 540, 2.5, { hello: w.hello, message: w.message, sign: w.sign, greek: w.greek }, 6, { top: 50, bottom: 0, left: 0, right: 0 }, 9); // with sky above the glass for the year
   function compose(g3: Globe, w: Words): Promise<File> {
     const p = poster(w);
     const shot = g3.snapshot(1080, 1350, p, paintMask(document.createElement('canvas'), p.setting, 2.5)), sheet_ = document.createElement('canvas'); sheet_.width = 1080; sheet_.height = 1350;
@@ -429,7 +481,7 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
       g.drawImage(stamp, x - d / 2, y - d / 2, d, d); g.restore();
     }
     return new Promise<File>((ok, no) => sheet_.toBlob((b) => (b
-      ? ok(new File([b], `christmas-${(w.name || 'card').replace(/[^\p{L}\p{N}]+/gu, '-')}.jpg`, { type: 'image/jpeg' })) : no(new Error('toBlob'))), 'image/jpeg', .93));
+      ? ok(new File([b], `new-year-${(w.name || 'card').replace(/[^\p{L}\p{N}]+/gu, '-')}.jpg`, { type: 'image/jpeg' })) : no(new Error('toBlob'))), 'image/jpeg', .93));
   }
   function download(f: File) {
     const a = document.createElement('a'), url = URL.createObjectURL(f);
@@ -471,23 +523,36 @@ export function mount(root: HTMLElement, words: Words, options: Options = {}): (
     }
     if (dead) { made_.destroy(); return; }
     globe = made_;
+    if (import.meta.env.DEV) (window as unknown as { globe: Globe }).globe = globe; // for the test scripts
     globe.on('letter', (i) => sound.letter(i));
     globe.on('window', (i) => sound.window(i));
-    globe.on('star', () => { sound.star(); later(() => reveal(), 700); }); // the star is lit: now he finds the place
-    globe.on('hoof', (v) => sound.hoof(v));
-    globe.on('clink', () => sound.clink());
-    globe.on('gift', (i) => sound.gift(i));
-    globe.on('landed', () => sound.gift(0));
-    globe.on('pen', onPen);
-    globe.on('left', () => finish());
+    globe.on('star', () => sound.star());
+    globe.on('count', (i) => sound.count(i));
+    globe.on('midnight', () => sound.midnight());
+    globe.on('rocket', (v) => sound.rocket(v));
+    globe.on('boom', (v) => sound.boom(v));
+    globe.on('crackle', (v) => sound.crackle(v));
+    globe.on('write', () => reveal());
+    globe.tilted = (px) => { for (const e of [plateCanvas, stage]) e.style.translate = px ? `0 ${px}px` : ''; };
     globe.on('settled', () => { cancel(settleTimer); reveal(); });
     observer.observe(card);
     measure();
     card.classList.add('is-ready'); skip.remove();
     const flat = card.classList.contains('is-plain');
-    if (still) globe.visit?.(true); else later(() => { if (!touched) globe?.visit?.(); }, 700);
-    if (still || flat) reveal(true); else arm(12500); // Santa first, then the storm
+    if (still || flat) reveal(true); else arm(9000);
+    // the last seconds of the old year, and the moment itself
+    const tick = () => { if (dead) return; const left = newYear - Date.now(); if (left > 864e5) return; engrave(); if (left > 0) later(tick, 1000 - ((Date.now() + 5) % 1000)); };
+    tick();
+    const wait = newYear - Date.now();
+    if (wait > 0 && wait < 864e5 && !still && !flat) later(midnight, wait);
   })();
+  /** 00:00 on their own clock: whoever has not shaken it yet gets the whole show, everyone else the finale once more */
+  function midnight() {
+    if (dead || !globe) return;
+    if (!card.classList.contains('is-begun')) { stopAuto(); touched = true; burst(10, 34); return; }
+    if (!out || sharing) { later(midnight, 1500); return; }
+    live.textContent = words.hello; globe.finale?.();
+  }
 
   return () => {
     dead = true; abort.abort(); observer.disconnect(); timers.forEach(clearTimeout); timers.clear(); if (shotUrl) URL.revokeObjectURL(shotUrl);
