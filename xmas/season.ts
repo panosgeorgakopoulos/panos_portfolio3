@@ -24,7 +24,8 @@ export const useXmas = () => useSyncExternalStore(subscribe, () => on);
 
 /** The card lives on a page of its own, /2027/. An older address of it, /#for-Maria, is sent there before the site draws anything. */
 export function forwardCard(): boolean {
-  if (!IN_SEASON || !location.hash.startsWith('#for-')) return false;
+  if (!location.hash.startsWith('#for-')) return false;
+  if (!IN_SEASON) { history.replaceState(history.state, '', location.pathname + location.search); return false; } // no card any more, and no name left for analytics to read
   location.replace('/2027/#' + location.hash.slice(5));
   return true;
 }
